@@ -280,6 +280,7 @@ void ndAssetEditor::ShowPropertiesJointsLoopInfo()
 								loopJoint->m_joint = newJoint->GetMeshJoint(*loopJoint->m_joint->m_owner);
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 							};
+
 							auto InitNewGlobalJoint = [this, &loopJoint](ndSharedPtr<ndJointBilateralConstraint>& newJoint)
 							{
 								const ndMatrix localFrame0(loopJoint->m_joint->m_localFrame0);
@@ -289,91 +290,89 @@ void ndAssetEditor::ShowPropertiesJointsLoopInfo()
 								newJoint->SetLocalMatrix0(localFrame0);
 								newJoint->SetLocalMatrix1(localFrame1);
 				
-								ndAssert(0);
 								loopJoint->m_joint = newJoint->GetMeshJoint(*loopJoint->m_joint->m_owner);
-								//joint = m_currentLoopJointSelection->m_joint;
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 							};
 				
-							if (strcmp(name, ndMeshJointFix6dof::StaticClassName()))
+							if (!strcmp(name, ndMeshJointFix6dof::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointFix6dof());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointHinge::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointHinge::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointHinge());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointSlider::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointSlider::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointSlider());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointPlane::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointPlane::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointPlane());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointGear::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointGear::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointGear());
 								InitNewLocalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointVehicleGearBox::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointVehicleGearBox::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndMultiBodyVehicleGearBox());
 								InitNewLocalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointVehicleDifferentialAxle::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointVehicleDifferentialAxle::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndMultiBodyVehicleDifferentialAxle());
 								InitNewLocalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointVehicleTorsionBar::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointVehicleTorsionBar::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndMultiBodyVehicleTorsionBar());
 								InitNewLocalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointDoubleHinge::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointDoubleHinge::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointDoubleHinge());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointRoller::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointRoller::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointRoller());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointCylinder::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointCylinder::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointCylinder());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointWheel::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointWheel::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointWheel());
 								InitNewGlobalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointIkSwivelPositionEffector::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointIkSwivelPositionEffector::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndIkSwivelPositionEffector());
 								InitNewLocalJoint(newJoint);
 							}
-							else if (strcmp(name, ndMeshJointSpherical::StaticClassName()))
+							else if (!strcmp(name, ndMeshJointSpherical::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointSpherical());

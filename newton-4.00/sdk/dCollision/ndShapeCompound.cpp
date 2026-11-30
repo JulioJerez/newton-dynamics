@@ -28,7 +28,7 @@
 #include "ndShapeCompound.h"
 #include "ndMeshBaseComponents.h"
 
-#define D_TOP_DOWN_COMPOUND_BUILD
+//#define D_TOP_DOWN_COMPOUND_BUILD
 
 #define D_MAX_MIN_VOLUME	ndFloat32 (1.0e-3f)
 
@@ -1288,7 +1288,7 @@ ndUnsigned64 ndShapeCompound::GetHash(ndUnsigned64 hash) const
 	for (it.Begin(); it; it++)
 	{
 		const ndShapeInstance* const childInstance = compoundShape->GetShapeInstance(it.GetNode());
-		const ndShape* const childShape = childInstance->GetShape();
+		const ndShape* const childShape = *childInstance->GetShape();
 		crc = childShape->GetHash(crc);
 	}
 	return crc;

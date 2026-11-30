@@ -129,14 +129,19 @@ ndShapeInstance::~ndShapeInstance()
 {
 }
 
-ndShape* ndShapeInstance::GetShape()
+ndSharedPtr<ndShape>& ndShapeInstance::GetShape()
 {
-	return *m_shape;
+	return m_shape;
 }
 
-const ndShape* ndShapeInstance::GetShape() const
+const ndSharedPtr<ndShape>& ndShapeInstance::GetShape() const
 {
-	return *m_shape;
+	return m_shape;
+}
+
+void ndShapeInstance::SetShape(ndSharedPtr<ndShape> shape)
+{
+	m_shape = shape;
 }
 
 const ndMatrix& ndShapeInstance::GetAlignmentMatrix() const
@@ -344,17 +349,6 @@ ndFloat32 ndShapeInstance::GetUmbraClipSize() const
 ndUnsigned64 ndShapeInstance::GetUserDataID() const
 {
 	return ndUnsigned64(m_shapeMaterial.m_userId);
-}
-
-//void ndShapeInstance::SetShape(ndShape* const shape)
-void ndShapeInstance::SetShape(ndShape* const)
-{
-	ndAssert(0);
-	//if (m_shape)
-	//{
-	//	m_shape->Release();
-	//}
-	//m_shape = shape ? shape->AddRef() : shape;
 }
 
 ndShapeInstance* ndShapeInstance::GetParent() const

@@ -270,6 +270,7 @@ class ndDemoEntityManager : public ndClassAlloc
 
 	ndFloat32 m_fps;
 	ndFloat32 m_timestepAcc;
+	ndReal m_debugScale;
 	
 	bool m_showUI;
 	bool m_showAABB;

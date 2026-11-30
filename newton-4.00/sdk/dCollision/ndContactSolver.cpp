@@ -2457,8 +2457,8 @@ bool ndContactSolver::CalculateClosestPoints()
 ndInt32 ndContactSolver::CalculateContactsDiscrete()
 {
 	ndInt32 count = 0;
-	ndShape* const shape0 = m_instance0.GetShape();
-	ndShape* const shape1 = m_instance1.GetShape();
+	ndShape* const shape0 = *m_instance0.GetShape();
+	ndShape* const shape1 = *m_instance1.GetShape();
 	if (!(shape0->GetAsShapeNull() || shape1->GetAsShapeNull()))
 	{
 		if (shape0->GetAsShapeCompound() || shape1->GetAsShapeCompound())
@@ -2667,8 +2667,8 @@ ndInt32 ndContactSolver::ConvexToConvexContactsDiscrete()
 
 ndInt32 ndContactSolver::CompoundContactsDiscrete()
 {
-	ndShape* const shape0 = m_instance0.GetShape();
-	ndShape* const shape1 = m_instance1.GetShape();
+	ndShape* const shape0 = *m_instance0.GetShape();
+	ndShape* const shape1 = *m_instance1.GetShape();
 	if (!shape1->GetAsShapeCompound())
 	{
 		ndAssert(shape0->GetAsShapeCompound());
@@ -3988,11 +3988,11 @@ void ndContactSolver::CalculateClosestPoints(const ndMatrix& matrixA, const ndMa
 	ndContact contact;
 	ndContactPoint contactBuffer[D_MAX_CONTATCS];
 
-	ndShape* const shapeA = m_instance0.GetShape();
+	ndShape* const shapeA = *m_instance0.GetShape();
 	ndAssert(shapeA);
 	m_instance0.SetGlobalMatrix(m_instance0.GetLocalMatrix() * matrixA);
 
-	ndShape* const shapeB = m_instance1.GetShape();
+	ndShape* const shapeB = *m_instance1.GetShape();
 	ndAssert(shapeB);
 	m_instance1.SetGlobalMatrix(m_instance1.GetLocalMatrix() * matrixB);
 
@@ -4040,11 +4040,11 @@ void ndContactSolver::CalculateContacts(
 	ndContact contact;
 	ndContactPoint contactBuffer[D_MAX_CONTATCS];
 
-	ndShape* const shapeA = m_instance0.GetShape();
+	ndShape* const shapeA = *m_instance0.GetShape();
 	ndAssert(shapeA);
 	m_instance0.SetGlobalMatrix(m_instance0.GetLocalMatrix() * matrixA);
 
-	ndShape* const shapeB = m_instance1.GetShape();
+	ndShape* const shapeB = *m_instance1.GetShape();
 	ndAssert(shapeB);
 	m_instance1.SetGlobalMatrix(m_instance1.GetLocalMatrix() * matrixB);
 
@@ -4101,11 +4101,11 @@ bool ndContactSolver::CollisionTest(
 	ndContact contact;
 	ndContactPoint contactBuffer[D_MAX_CONTATCS];
 
-	ndShape* const shapeA = m_instance0.GetShape();
+	ndShape* const shapeA = *m_instance0.GetShape();
 	ndAssert(shapeA);
 	m_instance0.SetGlobalMatrix(m_instance0.GetLocalMatrix() * matrixA);
 
-	ndShape* const shapeB = m_instance1.GetShape();
+	ndShape* const shapeB = *m_instance1.GetShape();
 	ndAssert(shapeB);
 	m_instance1.SetGlobalMatrix(m_instance1.GetLocalMatrix() * matrixB);
 

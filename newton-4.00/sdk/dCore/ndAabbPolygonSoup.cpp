@@ -30,7 +30,7 @@
 #include "ndAabbPolygonSoup.h"
 #include "ndPolygonSoupBuilder.h"
 
-#define D_TOP_DOWN_POLYSOUP_BUILD
+//#define D_TOP_DOWN_POLYSOUP_BUILD
 
 #define D_POLYSOUP_STACK_DEPTH		512
 

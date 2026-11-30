@@ -216,7 +216,7 @@ class ndBackGroundVehicleController : public ndModelNotify
 				{
 					const ndContactMaterial& contactPoint = node->GetInfo();
 					const ndShapeInstance* const instance = (contactPoint.m_body0 == vehicleBody) ? contactPoint.m_shapeInstance0 : contactPoint.m_shapeInstance1;
-					const ndShape* const shape = instance->GetShape();
+					const ndShape* const shape = *instance->GetShape();
 					const ndShapeChamferCylinder* const wheel = ((ndShape*)shape)->GetAsShapeChamferCylinder();
 					if (wheel)
 					{

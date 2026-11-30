@@ -698,7 +698,7 @@ void ndBodyKinematic::SetIntrinsicMassMatrix(ndFloat32 mass, const ndShapeInstan
 void ndBodyKinematic::SetMassMatrix(ndFloat32 mass, const ndMatrix& inertia)
 {
 	mass = ndAbs(mass);
-	ndShape* const shape = m_shapeInstance.GetShape();
+	ndShape* const shape = *m_shapeInstance.GetShape();
 
 	m_inertiaPrincipalAxis = ndGetIdentityMatrix();
 	if ((mass < D_MINIMUM_MASS) || shape->GetAsShapeStaticMesh())

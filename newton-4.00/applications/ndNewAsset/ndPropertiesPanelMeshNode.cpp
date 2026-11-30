@@ -354,6 +354,17 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 			}
 		}
 
+		if (m_currentSelection->GetGeometry())
+		{
+			if (ImGui::Button("delete geometry"))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+				m_currentSelection->SetGeometry(ndSharedPtr<ndMeshEffect>(nullptr));
+				m_debugDisplayRenderPass->ResetScene();
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+			}
+		}
+
 		// show node matrix
 		{
 			ndReal position[3];

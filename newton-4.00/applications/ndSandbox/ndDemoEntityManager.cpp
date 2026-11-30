@@ -28,7 +28,7 @@
 #define LOAD_MESH_INDEX			201
 
 //#define DEFAULT_SCENE	0		// basic collision only
-//#define DEFAULT_SCENE	1		// basic rigidbody
+#define DEFAULT_SCENE	1		// basic rigidbody
 //#define DEFAULT_SCENE	2		// basic Stacks 
 //#define DEFAULT_SCENE	3		// basic friction
 //#define DEFAULT_SCENE	4		// basic sliding platform
@@ -36,7 +36,7 @@
 //#define DEFAULT_SCENE	6		// basic Particles
 //#define DEFAULT_SCENE	7		// conservation of momentum 
 //#define DEFAULT_SCENE	8		// basic joints
-#define DEFAULT_SCENE	9		// static mesh collision 
+//#define DEFAULT_SCENE	9		// static mesh collision 
 //#define DEFAULT_SCENE	10		// basic height field collision
 //#define DEFAULT_SCENE	11		// basic user height field 2d collision
 //#define DEFAULT_SCENE	12		// basic user marching cube 3d collision
@@ -626,6 +626,7 @@ ndDemoEntityManager::ndDemoEntityManager()
 	,m_showCollisionMeshMode(0)
 	,m_fps(0.0f)
 	,m_timestepAcc(0.0f)
+	,m_debugScale(0.25f)
 	,m_showUI(true)
 	,m_showAABB(false)
 	,m_showStats(true)
@@ -713,11 +714,11 @@ ndDemoEntityManager::ndDemoEntityManager()
 	//m_autoSleepMode = false;
 	//m_hidePostUpdate = true;
 	//m_hideVisualMeshes = true;
-	m_solverMode = ndWorld::ndStandardSolver;
-	//m_solverMode = ndWorld::ndSimd8Solver;
+	//m_solverMode = ndWorld::ndStandardSolver;
+	m_solverMode = ndWorld::ndSimd8Solver;
 	//m_solverMode = ndWorld::ndSimd16Solver;
 	//m_solverPasses = 4;
-	m_workerThreads = 1;
+	m_workerThreads = 8;
 	//m_solverSubSteps = 2;
 	//m_showRaycastHit = true;
 	//m_showCenterOfMass = true;
@@ -1047,7 +1048,7 @@ void ndDemoEntityManager::ShowMainMenuBar()
 			ImGui::Checkbox("synchronous physics update", &m_synchronousPhysicsUpdate);
 			ImGui::Checkbox("synchronous particle update", &m_synchronousParticlesUpdate);
 			ImGui::Separator();
-	
+
 			if (ImGui::Button("show helper legend"))
 			{
 				m_helperLegend = true;
@@ -1070,6 +1071,9 @@ void ndDemoEntityManager::ShowMainMenuBar()
 			ImGui::SliderInt("##intera", &m_solverPasses, 4, 32);
 			ImGui::Text("worker threads");
 			ImGui::SliderInt("##worker", &m_workerThreads, 1, ndThreadPool::GetMaxThreads());
+
+			ImGui::Text("debug scale");
+			ImGui::SliderFloat("##debug scale", &m_debugScale, 0.1f, 1.0f, "%.3f");
 
 			ImGui::Separator();
 			ImGui::Checkbox("hide visual meshes", &m_hideVisualMeshes);

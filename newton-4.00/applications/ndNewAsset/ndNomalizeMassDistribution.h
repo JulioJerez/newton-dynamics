@@ -23,6 +23,7 @@ class ndNomalizeMassDistribution : public ndAssetEditor::ndAssetTool
 	virtual void Execute() override;
 
 	ndReal m_totalMass;
+	ndReal m_massRatio;
 	ndReal m_inertialRatio;
 };
 

@@ -126,9 +126,9 @@ class ndShapeInstance: public ndContainersFreeListAlloc<ndShapeInstance>
 
 	D_COLLISION_API void SavePLY(const char* const fileName) const;
 	
-	D_COLLISION_API ndShape* GetShape();
-	D_COLLISION_API const ndShape* GetShape() const;
-	D_COLLISION_API void SetShape(ndShape* const shape);
+	D_COLLISION_API ndSharedPtr<ndShape>& GetShape();
+	D_COLLISION_API const ndSharedPtr<ndShape>& GetShape() const;
+	D_COLLISION_API void SetShape(ndSharedPtr<ndShape> shape);
 
 	D_COLLISION_API ndShapeInstance* GetParent() const;
 	D_COLLISION_API ndVector SupportVertex(const ndVector& dir) const;

@@ -232,6 +232,7 @@ void ndMeshJointFix6dof::SerializeToXml(nd::TiXmlElement* const parent) const
 
 void ndMeshJointFix6dof::DeserializeFromXml(const nd::TiXmlElement* const parent)
 {
+	ndMeshJoint::DeserializeFromXml(parent);
 	m_softness = xmlGetFloat(parent, "softness");
 	m_maxForce = xmlGetFloat(parent, "maxForce");
 	m_maxTorque = xmlGetFloat(parent, "maxTorque");

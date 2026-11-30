@@ -40,7 +40,7 @@
 #include "ndJointBilateralConstraint.h"
 #include "ndShapeStaticProceduralMesh.h"
 
-#define D_USE_STACK_BROADFACE_SCENE_SCAN
+//#define D_USE_STACK_BROADFACE_SCENE_SCAN
 
 #define D_CONTACT_DELAY_FRAMES		4
 #define D_NARROW_PHASE_DIST			ndFloat32 (0.2f)
@@ -759,11 +759,11 @@ void ndScene::FindCollidingPairsForward(ndBodyKinematic* const body, ndInt32 thr
 
 	const ndVector boxP0(bodyNode->m_minBox);
 	const ndVector boxP1(bodyNode->m_maxBox);
-	const ndUnsigned8 test0 = ndUnsigned8(!body0->m_equilibrium);
 	ndBodyNotify* const notify = *body0->GetNotifyCallback();
 
 	//m_bvhSceneManager.RootNode()->DebugTrace();
 
+	ndAssert(!body0->m_equilibrium);
 	for (ndBvhNode* ptr = bodyNode; ptr->m_parent; ptr = ptr->m_parent)
 	{
 		ndBvhInternalNode* const outerParent = ptr->m_parent->GetAsSceneTreeNode();
@@ -787,10 +787,9 @@ void ndScene::FindCollidingPairsForward(ndBodyKinematic* const body, ndInt32 thr
 
 						ndBodyKinematic* const body1 = bvhNode->GetBody();
 						ndAssert(body1);
-						const ndUnsigned8 test = ndUnsigned8(1 & ~bvhNode->m_isDead & (test0 | ~body1->m_equilibrium));
-						ndAssert(test == ndUnsigned8(!bvhNode->m_isDead & (test0 | ndUnsigned8(!body1->m_equilibrium))));
+						ndAssert(ndUnsigned8(1 & ~bvhNode->m_isDead) == ndUnsigned8(!bvhNode->m_isDead & (!body0->m_equilibrium | ndUnsigned8(!body1->m_equilibrium))));
 
-						if (test)
+						if (!bvhNode->m_isDead)
 						{
 							if (!notify || notify->OnSceneAabbOverlap(body1))
 							{
@@ -853,11 +852,11 @@ void ndScene::FindCollidingPairsForward(ndBodyKinematic* const body, ndInt32 thr
 						ndBodyKinematic* const body1 = terminalNode->GetBody();
 						ndAssert(body1);
 
-						//const ndUnsigned8 test = ndUnsigned8(!terminalNode->m_isDead && (test0 | ndUnsigned8(!body1->m_equilibrium)));
-						const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & (test0 | ~body1->m_equilibrium));
-						ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && (test0 | ndUnsigned8(!body1->m_equilibrium))));
+						//const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & (test0 | ~body1->m_equilibrium));
+						//ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && (test0 | ndUnsigned8(!body1->m_equilibrium))));
+						ndAssert(ndUnsigned8(1 & ~terminalNode->m_isDead) == ndUnsigned8(!terminalNode->m_isDead & (!body0->m_equilibrium | ndUnsigned8(!body1->m_equilibrium))));
 
-						if (test)
+						if (!terminalNode->m_isDead)
 						{
 							if (!notify || notify->OnSceneAabbOverlap(body1))
 							{
@@ -895,9 +894,9 @@ void ndScene::FindCollidingPairsBackward(ndBodyKinematic* const body, ndInt32 th
 
 	const ndVector boxP0(bodyNode->m_minBox);
 	const ndVector boxP1(bodyNode->m_maxBox);
-	const ndUnsigned8 test0 = ndUnsigned8(!body0->m_equilibrium);
 	ndBodyNotify* const notify = *body0->GetNotifyCallback();
 
+	ndAssert(!body0->m_equilibrium);
 	for (ndBvhNode* ptr = bodyNode; ptr->m_parent; ptr = ptr->m_parent)
 	{
 		ndBvhInternalNode* const outerParent = ptr->m_parent->GetAsSceneTreeNode();
@@ -921,8 +920,9 @@ void ndScene::FindCollidingPairsBackward(ndBodyKinematic* const body, ndInt32 th
 
 						ndBodyKinematic* const body1 = bvhNode->GetBody();
 						ndAssert(body1);
-						const ndUnsigned8 test = ndUnsigned8(1 & ~bvhNode->m_isDead & body1->m_sceneEquilibrium & (test0 | ~body1->m_equilibrium));
-						ndAssert(test == ndUnsigned8(!bvhNode->m_isDead && body1->m_sceneEquilibrium & (test0 | ndUnsigned8(!body1->m_equilibrium))));
+						const ndUnsigned8 test = ndUnsigned8(1 & ~bvhNode->m_isDead & body1->m_sceneEquilibrium);
+						ndAssert(test == ndUnsigned8(!bvhNode->m_isDead && body1->m_sceneEquilibrium & (!body0->m_equilibrium | !body1->m_equilibrium)));
+
 						if (test)
 						{
 							if (!notify || notify->OnSceneAabbOverlap(body1))
@@ -985,9 +985,12 @@ void ndScene::FindCollidingPairsBackward(ndBodyKinematic* const body, ndInt32 th
 						ndBodyKinematic* const body1 = terminalNode->GetBody();
 						ndAssert(body1);
 
-						//const ndUnsigned8 test = ndUnsigned8(!terminalNode->m_isDead && body1->m_sceneEquilibrium & (test0 | ndUnsigned8(!body1->m_equilibrium)));
-						const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & body1->m_sceneEquilibrium & (test0 | ~body1->m_equilibrium));
-						ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && body1->m_sceneEquilibrium & (test0 | ndUnsigned8(!body1->m_equilibrium))));
+						//const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & body1->m_sceneEquilibrium & (test0 | ~body1->m_equilibrium));
+						//ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && body1->m_sceneEquilibrium & (test0 | ndUnsigned8(!body1->m_equilibrium))));
+
+						const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & body1->m_sceneEquilibrium);
+						ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && body1->m_sceneEquilibrium & (!body0->m_equilibrium | !body1->m_equilibrium)));
+
 						if (test)
 						{
 							if (!notify || notify->OnSceneAabbOverlap(body1))
@@ -1015,6 +1018,72 @@ void ndScene::FindCollidingPairsBackward(ndBodyKinematic* const body, ndInt32 th
 #endif
 		}
 	}
+}
+
+void ndScene::FindCollidingPairs()
+{
+	ND_PROFILE_ZONE();
+	auto FindPairsForward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
+	{
+		ND_PROFILE_ZONE_NAMED("FindPairsForward");
+		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
+
+		ndBodyKinematic* const body = bodyArray[groupId];
+		ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
+		ndAssert(bodyNode->GetAsSceneBodyNode());
+		const ndUnsigned8 test = ndUnsigned8(!body->m_equilibrium | bodyNode->m_isDead);
+		if (test)
+		{
+			FindCollidingPairsForward(body, threadIndex);
+		}
+	});
+
+	auto FindPairsBackward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
+	{
+		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
+		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
+
+		ndBodyKinematic* const body = bodyArray[groupId];
+		ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
+		ndAssert(bodyNode->GetAsSceneBodyNode());
+		const ndUnsigned8 test = ndUnsigned8(!body->m_equilibrium | bodyNode->m_isDead);
+		if (test)
+		{
+			FindCollidingPairsBackward(body, threadIndex);
+		}
+	});
+
+	for (ndInt32 i = GetThreadCount() - 1; i >= 0; --i)
+	{
+		m_partialNewPairs[i].SetCount(0);
+	}
+
+	const ndInt32 numOfgroups = ndInt32(m_sceneBodyArray.GetCount());
+	ParallelExecute(FindPairsForward, numOfgroups, 1);
+	ParallelExecute(FindPairsBackward, numOfgroups, 1);
+
+	ndInt32 sum = 0;
+	const ndInt32 threadCount = GetThreadCount();
+	ndFixSizeArray<ndInt32, 256> spans;
+	for (ndInt32 i = 0; i < threadCount; ++i)
+	{
+		spans.PushBack(sum);
+		sum += ndInt32(m_partialNewPairs[i].GetCount());
+	}
+	spans.PushBack(sum);
+	m_newPairs.SetCount(sum);
+	auto CopyPairs = ndMakeObject::ndFunction([this, &spans](ndInt32 groupId, ndInt32, ndInt32)
+	{
+		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
+		const ndArray<ndContactPairs>& newPairs = m_partialNewPairs[groupId];
+		if (newPairs.GetCount())
+		{
+			const ndInt32 start = spans[groupId];
+			ndAssert(newPairs.GetCount() == (spans[groupId + 1] - start));
+			ndMemCpy(&m_newPairs[start], &newPairs[0], newPairs.GetCount());
+		}
+	});
+	ParallelExecute(CopyPairs, threadCount, 1);
 }
 
 ndJointBilateralConstraint* ndScene::FindBilateralJoint(ndBodyKinematic* const body0, ndBodyKinematic* const body1) const
@@ -1639,58 +1708,6 @@ void ndScene::AddPair(ndBodyKinematic* const body0, ndBodyKinematic* const body1
 	}
 }
 
-void ndScene::FindCollidingPairs()
-{
-	ND_PROFILE_ZONE();
-	auto FindPairsForward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
-	{
-		ND_PROFILE_ZONE_NAMED("FindPairsForward");
-		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
-		ndBodyKinematic* const body = bodyArray[groupId];
-		FindCollidingPairsForward(body, threadIndex);
-	});
-
-	auto FindPairsBackward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
-	{
-		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
-		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
-
-		ndBodyKinematic* const body = bodyArray[groupId];
-		FindCollidingPairsBackward(body, threadIndex);
-	});
-
-	for (ndInt32 i = GetThreadCount() - 1; i >= 0; --i)
-	{
-		m_partialNewPairs[i].SetCount(0);
-	}
-
-	const ndInt32 numOfgroups = ndInt32(m_sceneBodyArray.GetCount());
-	ParallelExecute(FindPairsForward, numOfgroups, 1);
-	ParallelExecute(FindPairsBackward, numOfgroups, 1);
-
-	ndInt32 sum = 0;
-	const ndInt32 threadCount = GetThreadCount();
-	ndFixSizeArray<ndInt32, 256> spans;
-	for (ndInt32 i = 0; i < threadCount; ++i)
-	{
-		spans.PushBack(sum);
-		sum += ndInt32(m_partialNewPairs[i].GetCount());
-	}
-	spans.PushBack(sum);
-	m_newPairs.SetCount(sum);
-	auto CopyPairs = ndMakeObject::ndFunction([this, &spans](ndInt32 groupId, ndInt32 , ndInt32)
-	{
-		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
-		const ndArray<ndContactPairs>&newPairs = m_partialNewPairs[groupId];
-		if (newPairs.GetCount())
-		{
-			const ndInt32 start = spans[groupId];
-			ndAssert(newPairs.GetCount() == (spans[groupId + 1] - start));
-			ndMemCpy(&m_newPairs[start], &newPairs[0], newPairs.GetCount());
-		}
-	});
-	ParallelExecute(CopyPairs, threadCount, 1);
-}
 
 void ndScene::UpdateBodyList()
 {

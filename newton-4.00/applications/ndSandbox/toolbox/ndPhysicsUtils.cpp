@@ -45,7 +45,8 @@ ndMatrix FindFloor(const ndWorld& world, const ndMatrix& origin, const ndShapeIn
 			dst.m_y -= dist;
 			dst.m_w = ndFloat32(1.0f);
 			m_floor = origin.m_posit;
-			if (((ndShape*)shape.GetShape())->GetAsShapeCompound())
+			//if (((ndShape*)shape.GetShape())->GetAsShapeCompound())
+			if (shape.GetShape()->GetAsShapeCompound())
 			{
 				ndFloat32 radios = shape.GetBoxMinRadius();
 				ndShapeInstance surrogate(new ndShapeSphere(radios));

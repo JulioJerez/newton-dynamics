@@ -343,7 +343,7 @@ bool ndShapeConvexPolygon::BeamClipping(const ndVector& origin, ndFloat32 dist)
 ndInt32 ndShapeConvexPolygon::CalculateContactToConvexHullContinue(ndContactSolver& contactSolver)
 {
 	ndAssert(m_localPoly.GetCount());
-	ndAssert(this == contactSolver.m_instance1.GetShape());
+	ndAssert(this == *contactSolver.m_instance1.GetShape());
 	ndAssert(contactSolver.m_instance0.GetShape()->GetAsShapeConvex());
 	ndAssert(contactSolver.m_instance1.GetShape()->GetAsShapeConvexPolygon());
 	ndAssert(contactSolver.m_instance1.GetGlobalMatrix().TestIdentity());
@@ -508,7 +508,7 @@ ndInt32 ndShapeConvexPolygon::CalculateContactToConvexHullContinue(ndContactSolv
 ndInt32 ndShapeConvexPolygon::CalculateContactToConvexHullDescrete(ndContactSolver& contactSolver)
 {
 	ndAssert(m_localPoly.GetCount());
-	ndAssert(this == contactSolver.m_instance1.GetShape());
+	ndAssert(this == *contactSolver.m_instance1.GetShape());
 	ndAssert(contactSolver.m_instance0.GetShape()->GetAsShapeConvex());
 	ndAssert(contactSolver.m_instance1.GetShape()->GetAsShapeConvexPolygon());
 	ndAssert(contactSolver.m_instance1.GetGlobalMatrix().TestIdentity());

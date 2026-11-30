@@ -3102,11 +3102,11 @@ ndMeshEffect::ndMeshEffect(const ndShapeInstance& shapeInstance)
 	dgMeshEffectBuilder builder;
 
 	Init();
-	if (const_cast<ndShape*>(shapeInstance.GetShape())->GetAsShapeCompound())
+	if (shapeInstance.GetShape()->GetAsShapeCompound())
 	{
 		ndInt32 brush = 0;
 		ndMatrix matrix(shapeInstance.GetLocalMatrix());
-		const ndShapeCompound* const compound = const_cast<ndShape*>(shapeInstance.GetShape())->GetAsShapeCompound();
+		const ndShapeCompound* const compound = shapeInstance.GetShape()->GetAsShapeCompound();
 		const ndShapeCompound::ndTreeArray& array = compound->GetTree();
 		ndShapeCompound::ndTreeArray::Iterator iter(array);
 		for (iter.Begin(); iter; iter++)
