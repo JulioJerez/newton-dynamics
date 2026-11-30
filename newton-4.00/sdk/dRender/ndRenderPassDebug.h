@@ -48,6 +48,7 @@ class ndRenderPassDebug : public ndRenderPass
 		ndDebugOptions()
 		{
 			memset(this, 0, sizeof(ndDebugOptions));
+			m_debugScale = ndFloat32(1.0f);
 		}
 
 		bool m_showContacts;
@@ -59,6 +60,7 @@ class ndRenderPassDebug : public ndRenderPass
 		bool m_showJointDebugInfo;
 		bool m_showModelsDebugInfo;
 		bool m_showStaticMeshCollidingFaces;
+		ndFloat32 m_debugScale;
 	};
 
 	ndRenderPassDebug(ndRender* const owner, ndWorld* const world);

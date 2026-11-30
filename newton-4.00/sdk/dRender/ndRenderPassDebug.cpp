@@ -156,6 +156,7 @@ const ndArray<ndRenderPassDebug::ndPointNormalColor>& ndRenderPassDebug::GetTria
 {
 	return m_debugTriangles;
 }
+
 void ndRenderPassDebug::SetDebugDisplayOptions(const ndDebugOptions& options)
 {
 	m_options = options;
@@ -186,7 +187,7 @@ void ndRenderPassDebug::GenerateBodyAABB()
 
 void ndRenderPassDebug::GenerateBodyFrames()
 {
-	ndFloat32 scale = ndFloat32(0.25f);
+	ndFloat32 scale = m_options.m_debugScale;
 
 	ndCallback debugCallback(this);
 	debugCallback.SetScale(scale);
@@ -202,7 +203,7 @@ void ndRenderPassDebug::GenerateBodyFrames()
 
 void ndRenderPassDebug::GenerateCenterOfMass()
 {
-	ndFloat32 scale = ndFloat32(0.25f);
+	ndFloat32 scale = m_options.m_debugScale;
 
 	ndCallback debugCallback(this);
 	debugCallback.SetScale(scale);
@@ -219,7 +220,7 @@ void ndRenderPassDebug::GenerateCenterOfMass()
 
 void ndRenderPassDebug::GenerateJointsDebug()
 {
-	ndFloat32 scale = ndFloat32(0.25f);
+	ndFloat32 scale = m_options.m_debugScale;
 
 	ndCallback debugCallback(this);
 	debugCallback.SetScale(scale);
@@ -234,7 +235,7 @@ void ndRenderPassDebug::GenerateJointsDebug()
 
 void ndRenderPassDebug::GenerateModelsDebug()
 {
-	ndFloat32 scale = ndFloat32(0.25f);
+	ndFloat32 scale = m_options.m_debugScale;
 
 	ndCallback debugCallback(this);
 	debugCallback.SetScale(scale);
