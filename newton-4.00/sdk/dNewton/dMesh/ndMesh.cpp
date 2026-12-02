@@ -243,6 +243,16 @@ const ndCollidingPairs* ndMesh::GetAsCollidingPairs() const
 	return nullptr;
 }
 
+ndRenderMaterials* ndMesh::GetAsRenderMaterials()
+{
+	return nullptr;
+}
+
+const ndRenderMaterials* ndMesh::GetAsRenderMaterials() const
+{
+	return nullptr;
+}
+
 void ndMesh::AddChild(const ndSharedPtr<ndMesh>& child)
 {
 	ndAssert(!child->m_parent);
@@ -568,6 +578,22 @@ void ndMesh::SetCollidingSubSelection(const ndMesh* const node0, const ndMesh* c
 	ndSharedPtr<ndMeshCollidingPair> newPair(new ndMeshCollidingPair(node0, node1));
 	mesh->m_collidingPairs.Append(newPair);
 }
+
+ndRenderMaterials* ndMesh::GetRenderMaterials()
+{
+	ndMesh* mesh = GetRoot()->FindByName(ndRenderMaterials::StaticClassName());
+	if (!mesh)
+	{
+		ndMesh* const rootNode = GetRoot();
+		ndAssert(rootNode);
+		ndSharedPtr<ndMesh> materials(new ndRenderMaterials());
+		materials->m_parent = rootNode;
+		materials->m_selfChildNode = rootNode->m_children.Addtop(materials);
+		mesh = materials->GetRenderMaterials();
+	}
+	return mesh->GetAsRenderMaterials();
+}
+
 
 ndSharedPtr<ndMesh> ndMesh::GetSharedPtr() const
 {
@@ -1732,7 +1758,6 @@ ndCollidingPairs::ndCollidingPairs()
 	:ndMesh()
 	,m_collidingPairs()
 {
-	//SetName(ND_MESH_COLLIDING_PAIRS);
 	SetName(ndCollidingPairs::StaticClassName());
 }
 
@@ -1854,6 +1879,10 @@ ndSharedPtr<ndMeshJoint> ndMesh::LoadJoint(const nd::TiXmlElement* const xmlJoin
 	{
 		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointFix6dof(mesh));
 	}
+	else if (strcmp(constructor, ndMeshJointIk6DofEffector::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointIk6DofEffector(mesh));
+	}
 	else if (strcmp(constructor, ndMeshJointIkSwivelPositionEffector::StaticClassName()) == 0)
 	{
 		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointIkSwivelPositionEffector(mesh));
@@ -1916,4 +1945,49 @@ ndSharedPtr<ndMeshTransformModifier> ndMesh::LoadModifier(const nd::TiXmlElement
 	}
 
 	return modifier;
+}
+
+ndRenderMaterials::ndRenderMaterials()
+	:ndMesh()
+	,m_materialList()
+{
+	SetName(ndRenderMaterials::StaticClassName());
+}
+
+ndMesh* ndRenderMaterials::GetAsMesh()
+{
+	return nullptr;
+}
+
+const ndMesh* ndRenderMaterials::GetAsMesh() const
+{
+	return nullptr;
+}
+
+bool ndRenderMaterials::operator==(const ndMesh& other) const
+{
+	bool test = ndMesh::operator==(other);
+	ndAssert(0);
+	return test;
+}
+
+ndRenderMaterials* ndRenderMaterials::GetAsRenderMaterials()
+{
+	return this;
+}
+
+const ndRenderMaterials* ndRenderMaterials::GetAsRenderMaterials() const
+{
+	return this;
+}
+
+void ndRenderMaterials::CreateCloneFixDependencies()
+{
+	ndAssert(0);
+}
+
+ndMesh* ndRenderMaterials::CreateClone() const
+{
+	ndAssert(0);
+	return nullptr;
 }

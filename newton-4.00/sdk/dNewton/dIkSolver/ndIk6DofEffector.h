@@ -43,8 +43,9 @@ class ndIk6DofEffector: public ndJointBilateralConstraint
 	D_NEWTON_API ndRotationType GetRotationAxis() const;
 
 	D_NEWTON_API ndMatrix GetOffsetMatrix() const;
-	D_NEWTON_API ndMatrix GetEffectorMatrix() const;
 	D_NEWTON_API void SetOffsetMatrix(const ndMatrix& matrix);
+
+	//D_NEWTON_API ndMatrix GetEffectorMatrix() const;
 	
 	D_NEWTON_API void SetLinearSpringDamper(ndFloat32 regularizer, ndFloat32 springConst, ndFloat32 damperConst);
 	D_NEWTON_API void GetLinearSpringDamper(ndFloat32& regularizer, ndFloat32& springConst, ndFloat32& damperConst) const;
@@ -63,11 +64,14 @@ class ndIk6DofEffector: public ndJointBilateralConstraint
 	D_NEWTON_API ndMatrix CalculateGlobalBaseMatrix1() const;
 
 	protected:
+	D_NEWTON_API void UpdateParameters() override;
 	D_NEWTON_API void JacobianDerivative(ndConstraintDescritor& desc) override;
 	D_NEWTON_API void SubmitLinearAxis(const ndMatrix& matrix0, const ndMatrix& matrix1, ndConstraintDescritor& desc);
 	D_NEWTON_API void SubmitAngularAxis(const ndMatrix& matrix0, const ndMatrix& matrix1, ndConstraintDescritor& desc);
 	D_NEWTON_API void SubmitShortestPathAxis(const ndMatrix& matrix0, const ndMatrix& matrix1, ndConstraintDescritor& desc);
-	
+
+	D_NEWTON_API virtual ndSharedPtr<ndMeshJoint> GetMeshJoint(const ndMesh* const owner) const override;
+
 	ndMatrix m_targetFrame;
 	ndFloat32 m_angularSpring;
 	ndFloat32 m_angularDamper;

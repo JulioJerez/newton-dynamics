@@ -1708,7 +1708,6 @@ void ndScene::AddPair(ndBodyKinematic* const body0, ndBodyKinematic* const body1
 	}
 }
 
-
 void ndScene::UpdateBodyList()
 {
 	if (m_bodyList.UpdateView())

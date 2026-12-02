@@ -30,6 +30,7 @@ class ndMeshEffect;
 class ndShapeInstance;
 class ndMeshLoopJoint;
 class ndCollidingPairs;
+class ndRenderMaterials;
 class ndMeshShapeInstance;
 class ndCloseLoopConstraints;
 
@@ -146,8 +147,10 @@ class ndMesh : public ndClassAlloc
 	D_NEWTON_API virtual ndMesh* GetAsMesh();
 	D_NEWTON_API virtual const ndMesh* GetAsMesh() const;
 	D_NEWTON_API virtual ndCollidingPairs* GetAsCollidingPairs();
+	D_NEWTON_API virtual ndRenderMaterials* GetAsRenderMaterials();
 	D_NEWTON_API virtual const ndCollidingPairs* GetAsCollidingPairs() const;
 	D_NEWTON_API virtual ndCloseLoopConstraints* GetAsCloseLoopConstraints();
+	D_NEWTON_API virtual const ndRenderMaterials* GetAsRenderMaterials() const;
 	D_NEWTON_API virtual const ndCloseLoopConstraints* GetAsCloseLoopConstraints() const;
 
 	D_NEWTON_API ndCloseLoopConstraints* GetLoopJoints();
@@ -157,6 +160,9 @@ class ndMesh : public ndClassAlloc
 	D_NEWTON_API ndCollidingPairs* GetCollingPairs();
 	D_NEWTON_API const ndCollidingPairs* GetCollingPairs() const;
 	D_NEWTON_API void SetCollidingSubSelection(const ndMesh* const node0, const ndMesh* const node1);
+
+	D_NEWTON_API ndRenderMaterials* GetRenderMaterials();
+	D_NEWTON_API const ndRenderMaterials* GetRenderMaterials() const;
 
 	D_NEWTON_API const ndString& GetName() const;
 	D_NEWTON_API void SetName(const ndString& name);
@@ -296,6 +302,28 @@ class ndCollidingPairs : public ndMesh
 
 	ndList<ndSharedPtr<ndMeshCollidingPair>> m_collidingPairs;
 };
+
+class ndRenderMaterials : public ndMesh
+{
+	public:
+	D_CLASS_REFLECTION(ndRenderMaterials, ndMesh)
+	D_NEWTON_API ndRenderMaterials();
+	D_NEWTON_API ndRenderMaterials(const ndRenderMaterials& src);
+
+	D_NEWTON_API virtual ndMesh* GetAsMesh() override;
+	D_NEWTON_API virtual const ndMesh* GetAsMesh() const override;
+
+	D_NEWTON_API void UpdateNames();
+	D_NEWTON_API virtual ndRenderMaterials* GetAsRenderMaterials() override;
+	D_NEWTON_API virtual const ndRenderMaterials* GetAsRenderMaterials() const override;
+
+	D_NEWTON_API virtual void CreateCloneFixDependencies() override;
+	D_NEWTON_API virtual ndMesh* CreateClone() const override;
+	D_NEWTON_API virtual bool operator==(const ndMesh& other) const override;
+
+	ndList<ndSharedPtr<ndMaterial>> m_materialList;
+};
+
 
 #endif
 

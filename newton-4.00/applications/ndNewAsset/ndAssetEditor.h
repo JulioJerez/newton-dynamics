@@ -172,9 +172,7 @@ class ndAssetEditor : public ndClassAlloc
 	void EditMotorWheelJoint();
 	void EditDoubleHingeJoint();
 	void EditDifferentialJoint();
-
-	void EditLoopJointLocalMatrix(ndSharedPtr<ndMeshLoopJoint>& joint);
-	void EditLoopJointGlobalMatrix(ndSharedPtr<ndMeshLoopJoint>& joint);
+	void EditLoopJointTransform(ndSharedPtr<ndMeshLoopJoint>& joint);
 
 	//void EditWheelLoopJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
 	//void EditPlaneLoopJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
@@ -189,6 +187,7 @@ class ndAssetEditor : public ndClassAlloc
 	void EditDoubleHingeLoopJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
 	void EditDifferentialAxleLoopJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
 	void EditDifferentialTorsionBarJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
+	void EditIk6DofEffectorLoopJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
 	void EditSwivelPositionEffectorLoopJoint(ndSharedPtr<ndMeshLoopJoint>& joint);
 
 	void EditShapeTransform();
@@ -256,7 +255,6 @@ class ndAssetEditor : public ndClassAlloc
 	bool m_raycastBones;
 	bool m_geometryPivot;
 	bool m_transformPivotOnly;
-	bool m_parentSpaceTransform;
 
 	ndReal m_gizmoScale;
 	ndInt32 m_renderMode;

@@ -63,96 +63,97 @@ void ndAssetEditor::EditShapeTransform()
 	ndMeshBodyKinematic* const rigidBody = (ndMeshBodyKinematic*)*body;
 	ndMeshShapeInstance& shapeInstance = rigidBody->m_shapeInstance;
 
-	if (m_parentSpaceTransform)
-	{
-		ImGui::SeparatorText("local transform");
-		ndReal position[3];
-		position[0] = ndReal(shapeInstance.m_localMatrix.m_posit.m_x);
-		position[1] = ndReal(shapeInstance.m_localMatrix.m_posit.m_y);
-		position[2] = ndReal(shapeInstance.m_localMatrix.m_posit.m_z);
-		if (ImGui::InputFloat3("position##2", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-			const ndVector delta(position[0], position[1], position[2], ndFloat32(1.0f));
-			shapeInstance.m_localMatrix.m_posit = delta;
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-		};
-
-		ndReal euler[3];
-		ndVector tmp;
-		const ndVector angle(shapeInstance.m_localMatrix.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
-
-		euler[0] = ndReal(angle.m_x);
-		euler[1] = ndReal(angle.m_y);
-		euler[2] = ndReal(angle.m_z);
-		if (ImGui::InputFloat3("rotation##2", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-			ndMatrix matrix(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad));
-			matrix.m_posit = shapeInstance.m_localMatrix.m_posit;
-			shapeInstance.m_localMatrix = matrix;
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-		};
-
-		ndVector vector(shapeInstance.m_scale);
-		ndReal real[3];
-		real[0] = ndReal(vector.m_x);
-		real[1] = ndReal(vector.m_y);
-		real[2] = ndReal(vector.m_z);
-		if (ImGui::InputFloat3("scale##1", real, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-			vector.m_x = ndMax(real[0], ndReal(0.001f));
-			vector.m_y = ndMax(real[1], ndReal(0.001f));
-			vector.m_z = ndMax(real[2], ndReal(0.001f));
-			shapeInstance.m_scale = vector;
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-		};
-
-	}
-	else
-	{
-		ImGui::SeparatorText("local transform");
-		ndReal position[3];
-		position[0] = ndReal(0.0f);
-		position[1] = ndReal(0.0f);
-		position[2] = ndReal(0.0f);
-		if (ImGui::InputFloat3("position##2", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-			const ndVector delta(position[0], position[1], position[2], ndFloat32(0.0f));
-			shapeInstance.m_localMatrix.m_posit += shapeInstance.m_localMatrix.RotateVector(delta);
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-		}
-
-		ndReal euler[3];
-		ndVector tmp;
-
-		euler[0] = ndReal(0.0f);
-		euler[1] = ndReal(0.0f);
-		euler[2] = ndReal(0.0f);
-		if (ImGui::InputFloat3("rotation##2", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-			shapeInstance.m_localMatrix = ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad) * shapeInstance.m_localMatrix;
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-		}
-
-		ndVector vector(shapeInstance.m_scale);
-		ndReal real[3];
-		real[0] = ndReal(vector.m_x);
-		real[1] = ndReal(vector.m_y);
-		real[2] = ndReal(vector.m_z);
-		if (ImGui::InputFloat3("scale##1", real, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-			vector.m_x = ndMax(real[0], ndReal(0.001f));
-			vector.m_y = ndMax(real[1], ndReal(0.001f));
-			vector.m_z = ndMax(real[2], ndReal(0.001f));
-			shapeInstance.m_scale = vector;
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
-		}
-	}
+	ndAssert(0);
+	//if (m_parentSpaceTransform)
+	//{
+	//	ImGui::SeparatorText("local transform");
+	//	ndReal position[3];
+	//	position[0] = ndReal(shapeInstance.m_localMatrix.m_posit.m_x);
+	//	position[1] = ndReal(shapeInstance.m_localMatrix.m_posit.m_y);
+	//	position[2] = ndReal(shapeInstance.m_localMatrix.m_posit.m_z);
+	//	if (ImGui::InputFloat3("position##2", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	//	{
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//		const ndVector delta(position[0], position[1], position[2], ndFloat32(1.0f));
+	//		shapeInstance.m_localMatrix.m_posit = delta;
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//	};
+	//
+	//	ndReal euler[3];
+	//	ndVector tmp;
+	//	const ndVector angle(shapeInstance.m_localMatrix.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
+	//
+	//	euler[0] = ndReal(angle.m_x);
+	//	euler[1] = ndReal(angle.m_y);
+	//	euler[2] = ndReal(angle.m_z);
+	//	if (ImGui::InputFloat3("rotation##2", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	//	{
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//		ndMatrix matrix(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad));
+	//		matrix.m_posit = shapeInstance.m_localMatrix.m_posit;
+	//		shapeInstance.m_localMatrix = matrix;
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//	};
+	//
+	//	ndVector vector(shapeInstance.m_scale);
+	//	ndReal real[3];
+	//	real[0] = ndReal(vector.m_x);
+	//	real[1] = ndReal(vector.m_y);
+	//	real[2] = ndReal(vector.m_z);
+	//	if (ImGui::InputFloat3("scale##1", real, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	//	{
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//		vector.m_x = ndMax(real[0], ndReal(0.001f));
+	//		vector.m_y = ndMax(real[1], ndReal(0.001f));
+	//		vector.m_z = ndMax(real[2], ndReal(0.001f));
+	//		shapeInstance.m_scale = vector;
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//	};
+	//
+	//}
+	//else
+	//{
+	//	ImGui::SeparatorText("local transform");
+	//	ndReal position[3];
+	//	position[0] = ndReal(0.0f);
+	//	position[1] = ndReal(0.0f);
+	//	position[2] = ndReal(0.0f);
+	//	if (ImGui::InputFloat3("position##2", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	//	{
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//		const ndVector delta(position[0], position[1], position[2], ndFloat32(0.0f));
+	//		shapeInstance.m_localMatrix.m_posit += shapeInstance.m_localMatrix.RotateVector(delta);
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//	}
+	//
+	//	ndReal euler[3];
+	//	ndVector tmp;
+	//
+	//	euler[0] = ndReal(0.0f);
+	//	euler[1] = ndReal(0.0f);
+	//	euler[2] = ndReal(0.0f);
+	//	if (ImGui::InputFloat3("rotation##2", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	//	{
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//		shapeInstance.m_localMatrix = ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad) * shapeInstance.m_localMatrix;
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//	}
+	//
+	//	ndVector vector(shapeInstance.m_scale);
+	//	ndReal real[3];
+	//	real[0] = ndReal(vector.m_x);
+	//	real[1] = ndReal(vector.m_y);
+	//	real[2] = ndReal(vector.m_z);
+	//	if (ImGui::InputFloat3("scale##1", real, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	//	{
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//		vector.m_x = ndMax(real[0], ndReal(0.001f));
+	//		vector.m_y = ndMax(real[1], ndReal(0.001f));
+	//		vector.m_z = ndMax(real[2], ndReal(0.001f));
+	//		shapeInstance.m_scale = vector;
+	//		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoShape(this, *m_currentSelection)));
+	//	}
+	//}
 
 	bool collidable = shapeInstance.m_collidable;
 	if (ImGui::Checkbox("collidable", &collidable))

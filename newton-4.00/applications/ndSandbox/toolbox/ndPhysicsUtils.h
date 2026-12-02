@@ -12,9 +12,9 @@
 #ifndef D_PHYSICS_UTIL_
 #define D_PHYSICS_UTIL_
 
-//#define DEMO_GRAVITY  ndFloat32(-10.0f)
+#define DEMO_GRAVITY  ndFloat32(-10.0f)
 //#define DEMO_GRAVITY  ndFloat32(-1.0f)
-#define DEMO_GRAVITY  ndFloat32(0.0f)
+//#define DEMO_GRAVITY  ndFloat32(0.0f)
 
 class ndDemoEntityManager;
 

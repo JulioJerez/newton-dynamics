@@ -698,16 +698,17 @@ void ndDebugDisplayRenderPass::RenderOptions()
 			const ndMatrix pivotMatrix(sceneNode->m_globalMatrix);
 			if (m_manager->m_showPivot)
 			{
-				if (m_manager->m_parentSpaceTransform)
-				{
-					ndMatrix matrix(sceneNode->m_matrix);
-					matrix.m_posit = pivotMatrix.m_posit;
-					DrawFrame(matrix);
-				}
-				else
-				{
-					DrawFrame(pivotMatrix);
-				}
+				//if (m_manager->m_parentSpaceTransform)
+				//{
+				//	ndMatrix matrix(sceneNode->m_matrix);
+				//	matrix.m_posit = pivotMatrix.m_posit;
+				//	DrawFrame(matrix);
+				//}
+				//else
+				//{
+				//	DrawFrame(pivotMatrix);
+				//}
+				DrawFrame(pivotMatrix);
 			}
 
 			if (m_manager->m_geometryPivot)

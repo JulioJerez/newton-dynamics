@@ -28,7 +28,7 @@
 #define LOAD_MESH_INDEX			201
 
 //#define DEFAULT_SCENE	0		// basic collision only
-#define DEFAULT_SCENE	1		// basic rigidbody
+//#define DEFAULT_SCENE	1		// basic rigidbody
 //#define DEFAULT_SCENE	2		// basic Stacks 
 //#define DEFAULT_SCENE	3		// basic friction
 //#define DEFAULT_SCENE	4		// basic sliding platform
@@ -36,27 +36,28 @@
 //#define DEFAULT_SCENE	6		// basic Particles
 //#define DEFAULT_SCENE	7		// conservation of momentum 
 //#define DEFAULT_SCENE	8		// basic joints
-//#define DEFAULT_SCENE	9		// static mesh collision 
-//#define DEFAULT_SCENE	10		// basic height field collision
-//#define DEFAULT_SCENE	11		// basic user height field 2d collision
-//#define DEFAULT_SCENE	12		// basic user marching cube 3d collision
-//#define DEFAULT_SCENE	13		// static compound scene collision 
-//#define DEFAULT_SCENE	14		// basic convex approximate compound shapes
-//#define DEFAULT_SCENE	15		// basic model, and ai vehicle prop
-//#define DEFAULT_SCENE	16		// export articulated model
-//#define DEFAULT_SCENE	17		// basic rag doll
-//#define DEFAULT_SCENE	18		// complex model, implement a complex model with joints
-//#define DEFAULT_SCENE	19		// basics multi body vehicle
-//#define DEFAULT_SCENE	20		// object Placement
-//#define DEFAULT_SCENE	21		// third person player capsule
-//#define DEFAULT_SCENE	22		// player capsule in a planet
-//#define DEFAULT_SCENE	23		// cart pole SAC trained controller
-//#define DEFAULT_SCENE	24		// cart pole PPO trained controller
-//#define DEFAULT_SCENE	25		// unicycle SAC trained controller
-//#define DEFAULT_SCENE	26		// unicycle PPO trained controller
-//#define DEFAULT_SCENE	27		// biped SAC trained controller
-//#define DEFAULT_SCENE	28		// biped PPO trained controller
-//#define DEFAULT_SCENE	29		// procedurally animated quadruped spider
+#define DEFAULT_SCENE	9		// basic loop joints
+//#define DEFAULT_SCENE	10		// static mesh collision 
+//#define DEFAULT_SCENE	11		// basic height field collision
+//#define DEFAULT_SCENE	12		// basic user height field 2d collision
+//#define DEFAULT_SCENE	13		// basic user marching cube 3d collision
+//#define DEFAULT_SCENE	14		// static compound scene collision 
+//#define DEFAULT_SCENE	15		// basic convex approximate compound shapes
+//#define DEFAULT_SCENE	16		// basic model, and ai vehicle prop
+//#define DEFAULT_SCENE	17		// export articulated model
+//#define DEFAULT_SCENE	18		// basic rag doll
+//#define DEFAULT_SCENE	19		// complex model, implement a complex model with joints
+//#define DEFAULT_SCENE	20		// basics multi body vehicle
+//#define DEFAULT_SCENE	21		// object Placement
+//#define DEFAULT_SCENE	22		// third person player capsule
+//#define DEFAULT_SCENE	23		// player capsule in a planet
+//#define DEFAULT_SCENE	24		// cart pole SAC trained controller
+//#define DEFAULT_SCENE	25		// cart pole PPO trained controller
+//#define DEFAULT_SCENE	26		// unicycle SAC trained controller
+//#define DEFAULT_SCENE	27		// unicycle PPO trained controller
+//#define DEFAULT_SCENE	28		// biped SAC trained controller
+//#define DEFAULT_SCENE	29		// biped PPO trained controller
+//#define DEFAULT_SCENE	30		// procedurally animated quadruped spider
 
 // These are the machine learning training demos
 //#define DEFAULT_SCENE			(MACHINE_LEARNING_BASE + 0)	// SAC cart pole training
@@ -95,6 +96,7 @@ void ndBasicFriction(ndDemoEntityManager* const scene);
 void ndBasicRigidBody(ndDemoEntityManager* const scene);
 void ndBasicParticles(ndDemoEntityManager* const scene);
 void ndObjectPlacement(ndDemoEntityManager* const scene);
+void ndBasicLoopJoints(ndDemoEntityManager* const scene);
 void ndBasicCollisionOnly(ndDemoEntityManager* const scene);
 void ndQuadSpiderAnimated(ndDemoEntityManager* const scene);
 void ndBasicAngularMomentum(ndDemoEntityManager* const scene);
@@ -131,6 +133,7 @@ ndDemoEntityManager::ndDemos ndDemoEntityManager::m_demosSelection[] =
 	{ "basic particles", ndBasicParticles},
 	{ "basic momentum conservation", ndBasicAngularMomentum},
 	{ "basic joints", ndBasicJoints},
+	{ "basic loop joints", ndBasicLoopJoints},
 	{ "basic static mesh collision", ndBasicStaticMeshCollision},
 
 	{ "basic heighfield collision", ndBasicHeighfieldCollision},

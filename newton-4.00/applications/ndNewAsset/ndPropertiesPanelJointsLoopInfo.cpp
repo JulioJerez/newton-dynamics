@@ -74,16 +74,83 @@ class ndUndoRedoLoopJoint : public ndUndoRedoCommand
 	ndList<ndSharedPtr<ndMeshLoopJoint>> m_loopJoints;
 };
 
-void ndAssetEditor::EditLoopJointLocalMatrix(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
+void ndAssetEditor::EditLoopJointTransform(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
 	ndSharedPtr<ndMeshJoint> joint(loopJoint->m_joint);
+	{
+		ImGui::SeparatorText("child frame");
+		{
+			ndReal position[3];
+			const ndMatrix bodyMatrix(loopJoint->m_childNode->CalculateGlobalMatrix());
+			ndMatrix matrix(joint->m_localFrame0 * bodyMatrix);
+			position[0] = ndReal(matrix.m_posit.m_x);
+			position[1] = ndReal(matrix.m_posit.m_y);
+			position[2] = ndReal(matrix.m_posit.m_z);
+			if (ImGui::InputFloat3("position##0", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+				ndMatrix matrix1(matrix);
+				matrix1.m_posit.m_x = ndFloat32(position[0]);
+				matrix1.m_posit.m_y = ndFloat32(position[1]);
+				matrix1.m_posit.m_z = ndFloat32(position[2]);
+				ndMatrix localFrame(matrix1 * bodyMatrix.OrthoInverse());
+				joint->m_localFrame0 = localFrame;
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			}
 
-	if (m_parentSpaceTransform)
-	{
-		//ndAssert(0);
-	}
-	else
-	{
+			ndReal euler[3];
+			ndVector tmp;
+			ndVector radians(matrix.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
+			euler[0] = ndReal(radians[0]);
+			euler[1] = ndReal(radians[1]);
+			euler[2] = ndReal(radians[2]);
+			if (ImGui::InputFloat3("rotation##0", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				ndMatrix matrix1(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad));
+				matrix1.m_posit = matrix.m_posit;
+				ndMatrix localFrame(matrix1 * bodyMatrix.OrthoInverse());
+				joint->m_localFrame0 = localFrame;
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			}
+		}
+
+		ImGui::SeparatorText("parent frame");
+		{
+			ndReal position[3];
+			const ndMatrix bodyMatrix(loopJoint->m_parentNode->CalculateGlobalMatrix());
+			ndMatrix matrix(joint->m_localFrame1 * bodyMatrix);
+			position[0] = ndReal(matrix.m_posit.m_x);
+			position[1] = ndReal(matrix.m_posit.m_y);
+			position[2] = ndReal(matrix.m_posit.m_z);
+			if (ImGui::InputFloat3("position##1", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+				ndMatrix matrix1(matrix);
+				matrix1.m_posit.m_x = ndFloat32(position[0]);
+				matrix1.m_posit.m_y = ndFloat32(position[1]);
+				matrix1.m_posit.m_z = ndFloat32(position[2]);
+				ndMatrix localFrame(matrix1 * bodyMatrix.OrthoInverse());
+				joint->m_localFrame1 = localFrame;
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			}
+
+			ndReal euler[3];
+			ndVector tmp;
+			ndVector radians(matrix.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
+			euler[0] = ndReal(radians[0]);
+			euler[1] = ndReal(radians[1]);
+			euler[2] = ndReal(radians[2]);
+			if (ImGui::InputFloat3("rotation##1", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+				ndMatrix matrix1(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad));
+				matrix1.m_posit = matrix.m_posit;
+				ndMatrix localFrame(matrix1 * bodyMatrix.OrthoInverse());
+				joint->m_localFrame1 = localFrame;
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			}
+		}
+
 		ImGui::SeparatorText("child local frame");
 		{
 			ndReal position[3];
@@ -99,7 +166,7 @@ void ndAssetEditor::EditLoopJointLocalMatrix(ndSharedPtr<ndMeshLoopJoint>& loopJ
 				joint->m_localFrame0 = localFrame0;
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 			}
-
+	
 			ndReal euler[3];
 			euler[0] = ndReal(0.0f);
 			euler[1] = ndReal(0.0f);
@@ -112,7 +179,7 @@ void ndAssetEditor::EditLoopJointLocalMatrix(ndSharedPtr<ndMeshLoopJoint>& loopJ
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 			}
 		}
-
+	
 		ImGui::SeparatorText("parent local frame");
 		{
 			ndReal position[3];
@@ -126,10 +193,10 @@ void ndAssetEditor::EditLoopJointLocalMatrix(ndSharedPtr<ndMeshLoopJoint>& loopJ
 				const ndVector delta(position[0], position[1], position[2], ndFloat32(0.0f));
 				localFrame1.m_posit += localFrame1.RotateVector(delta);
 				joint->m_localFrame1 = localFrame1;
-
+	
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 			}
-
+	
 			ndReal euler[3];
 			euler[0] = ndReal(0.0f);
 			euler[1] = ndReal(0.0f);
@@ -139,61 +206,9 @@ void ndAssetEditor::EditLoopJointLocalMatrix(ndSharedPtr<ndMeshLoopJoint>& loopJ
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 				ndMatrix localMatrix1(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad) * joint->m_localFrame1);
 				joint->m_localFrame1 = localMatrix1;
-
+	
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 			}
-		}
-	}
-}
-
-void ndAssetEditor::EditLoopJointGlobalMatrix(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
-{
-	ndSharedPtr<ndMeshJoint> joint(loopJoint->m_joint);
-
-	if (m_parentSpaceTransform)
-	{
-		ndTrace (("TO DO: global matrix EditLoopJointGlobalMatrix\n"))
-		//ndAssert(0);
-	}
-	else
-	{
-		ImGui::SeparatorText("global frame");
-		ndReal position[3];
-		position[0] = ndReal(0.0f);
-		position[1] = ndReal(0.0f);
-		position[2] = ndReal(0.0f);
-		if (ImGui::InputFloat3("rel position##2", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			ndMatrix localFrame0(joint->m_localFrame0);
-			const ndVector delta(position[0], position[1], position[2], ndFloat32(0.0f));
-			localFrame0.m_posit += localFrame0.RotateVector(delta);
-
-			ndMatrix globalMatrix(localFrame0 * loopJoint->m_childNode->CalculateGlobalMatrix());
-			ndMatrix localFrame1(globalMatrix * loopJoint->m_parentNode->CalculateGlobalMatrix().OrthoInverse());
-
-			joint->m_localFrame0 = localFrame0;
-			joint->m_localFrame1 = localFrame1;
-
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-
-		ndReal euler[3];
-		euler[0] = ndReal(0.0f);
-		euler[1] = ndReal(0.0f);
-		euler[2] = ndReal(0.0f);
-		if (ImGui::InputFloat3("rel rotation##2", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			ndMatrix localMatrix0(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad) * joint->m_localFrame0);
-
-			ndMatrix globalMatrix(localMatrix0 * loopJoint->m_childNode->CalculateGlobalMatrix());
-			ndMatrix localMatrix1(globalMatrix * loopJoint->m_parentNode->CalculateGlobalMatrix().OrthoInverse());
-
-			joint->m_localFrame0 = localMatrix0;
-			joint->m_localFrame1 = localMatrix1;
-
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
 	}
 }
@@ -366,6 +381,12 @@ void ndAssetEditor::ShowPropertiesJointsLoopInfo()
 								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndJointWheel());
 								InitNewGlobalJoint(newJoint);
 							}
+							else if (!strcmp(name, ndMeshJointIk6DofEffector::StaticClassName()))
+							{
+								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+								ndSharedPtr<ndJointBilateralConstraint> newJoint(new ndIk6DofEffector());
+								InitNewLocalJoint(newJoint);
+							}
 							else if (!strcmp(name, ndMeshJointIkSwivelPositionEffector::StaticClassName()))
 							{
 								m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
@@ -391,10 +412,11 @@ void ndAssetEditor::ShowPropertiesJointsLoopInfo()
 					SetDropdownList(ndMeshJointDoubleHinge::StaticClassName());
 					SetDropdownList(ndMeshJointSpherical::StaticClassName());
 					SetDropdownList(ndMeshJointGear::StaticClassName());
-					SetDropdownList(ndMeshJointIkSwivelPositionEffector::StaticClassName());
 					SetDropdownList(ndMeshJointVehicleGearBox::StaticClassName());
 					SetDropdownList(ndMeshJointVehicleTorsionBar::StaticClassName());
 					SetDropdownList(ndMeshJointVehicleDifferentialAxle::StaticClassName());
+					SetDropdownList(ndMeshJointIk6DofEffector::StaticClassName());
+					SetDropdownList(ndMeshJointIkSwivelPositionEffector::StaticClassName());
 					//SetDropdownList(ndMeshJointWheel::StaticClassName());
 					//SetDropdownList(ndMeshJointPlane::StaticClassName());
 					//SetDropdownList(ndMeshJointRoller::StaticClassName());
@@ -440,6 +462,10 @@ void ndAssetEditor::ShowPropertiesJointsLoopInfo()
 				{
 					EditSphericalLoopJoint(loopJoint);
 				}
+				else if (joint->IsType(ndMeshJointIk6DofEffector::StaticClassName()))
+				{
+					EditIk6DofEffectorLoopJoint(loopJoint);
+				}
 				else if (joint->IsType(ndMeshJointIkSwivelPositionEffector::StaticClassName()))
 				{
 					EditSwivelPositionEffectorLoopJoint(loopJoint);
@@ -469,9 +495,27 @@ void ndAssetEditor::ShowPropertiesJointsLoopInfo()
 	}
 }
 
+void ndAssetEditor::AddLoopJoint()
+{
+	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+	ndCloseLoopConstraints* const loops = m_mesh->GetLoopJoints();
+
+	ndJointSpherical sphericalJoint;
+	ndSharedPtr<ndMeshJoint> joint(new ndMeshJointSpherical(loops, &sphericalJoint));
+	ndSharedPtr<ndMeshLoopJoint> newLoop(new ndMeshLoopJoint(loops, joint, *m_currentSelection, *m_currentSubSelection));
+
+	//char name[256];
+	//snprintf(name, sizeof(name) - 1, "%s-%s", m_currentSelection->GetName().GetStr(), m_currentSubSelection->GetName().GetStr());
+	//newLoop->m_name = ndString ("");
+
+	loops->m_loopJoints.Append(newLoop);
+	newLoop->UpdateName();
+	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+}
+
 void ndAssetEditor::EditHingeLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointGlobalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointHinge* const joint = (ndMeshJointHinge*)*loopJoint->m_joint;
 
@@ -546,7 +590,7 @@ void ndAssetEditor::EditHingeLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 
 void ndAssetEditor::EditDifferentialAxleLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointLocalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointVehicleDifferentialAxle* const joint = (ndMeshJointVehicleDifferentialAxle*)*loopJoint->m_joint;
 	ndReal value = ndReal(joint->m_gearRatio);
@@ -560,7 +604,7 @@ void ndAssetEditor::EditDifferentialAxleLoopJoint(ndSharedPtr<ndMeshLoopJoint>& 
 
 void ndAssetEditor::EditDifferentialTorsionBarJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointLocalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointVehicleTorsionBar* const joint = (ndMeshJointVehicleTorsionBar*)*loopJoint->m_joint;
 	ImGui::SeparatorText("actuator params");
@@ -589,7 +633,7 @@ void ndAssetEditor::EditDifferentialTorsionBarJoint(ndSharedPtr<ndMeshLoopJoint>
 
 void ndAssetEditor::EditGearBoxLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointLocalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ImGui::SeparatorText("gear box");
 	ndMeshJointVehicleGearBox* const joint = (ndMeshJointVehicleGearBox*)*loopJoint->m_joint;
@@ -666,7 +710,7 @@ void ndAssetEditor::EditGearBoxLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint
 
 void ndAssetEditor::EditSliderLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointGlobalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointSlider* const joint = (ndMeshJointSlider*)*loopJoint->m_joint;
 
@@ -741,7 +785,7 @@ void ndAssetEditor::EditSliderLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 
 void ndAssetEditor::EditDoubleHingeLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointGlobalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointDoubleHinge* const joint = (ndMeshJointDoubleHinge*)*loopJoint->m_joint;
 
@@ -888,7 +932,7 @@ void ndAssetEditor::EditDoubleHingeLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJ
 
 void ndAssetEditor::EditSphericalLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointGlobalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointSpherical* const joint = (ndMeshJointSpherical*)*loopJoint->m_joint;
 
@@ -994,7 +1038,7 @@ void ndAssetEditor::EditSphericalLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoi
 
 void ndAssetEditor::EditGearLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointLocalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointGear* const joint = (ndMeshJointGear*)*loopJoint->m_joint;
 
@@ -1009,7 +1053,7 @@ void ndAssetEditor::EditGearLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 
 void ndAssetEditor::EditFix6dofLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointGlobalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointFix6dof* const joint = (ndMeshJointFix6dof*)*loopJoint->m_joint;
 
@@ -1040,7 +1084,7 @@ void ndAssetEditor::EditFix6dofLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint
 
 void ndAssetEditor::EditSwivelPositionEffectorLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	EditLoopJointLocalMatrix(loopJoint);
+	EditLoopJointTransform(loopJoint);
 
 	ndMeshJointIkSwivelPositionEffector* const joint = (ndMeshJointIkSwivelPositionEffector*)*loopJoint->m_joint;
 
@@ -1190,419 +1234,83 @@ void ndAssetEditor::EditSwivelPositionEffectorLoopJoint(ndSharedPtr<ndMeshLoopJo
 	}
 }
 
-void ndAssetEditor::AddLoopJoint()
+void ndAssetEditor::EditIk6DofEffectorLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
 {
-	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	ndCloseLoopConstraints* const loops = m_mesh->GetLoopJoints();
+	EditLoopJointTransform(loopJoint);
 
-	ndJointSpherical sphericalJoint;
-	ndSharedPtr<ndMeshJoint> joint(new ndMeshJointSpherical(loops, &sphericalJoint));
-	ndSharedPtr<ndMeshLoopJoint> newLoop (new ndMeshLoopJoint(loops, joint, *m_currentSelection, *m_currentSubSelection));
+	ndMeshJointIk6DofEffector* const joint = (ndMeshJointIk6DofEffector*)*loopJoint->m_joint;
 
-	//char name[256];
-	//snprintf(name, sizeof(name) - 1, "%s-%s", m_currentSelection->GetName().GetStr(), m_currentSubSelection->GetName().GetStr());
-	//newLoop->m_name = ndString ("");
-
-	loops->m_loopJoints.Append(newLoop);
-	newLoop->UpdateName();
-	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-}
-
-#if 0
-void ndAssetEditor::EditPlaneLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
-{
-	EditLoopJointGlobalMatrix(loopJoint);
-
-	ndMeshJointPlane* const joint = (ndMeshJointPlane*)*loopJoint->m_joint;
-
-	char enableLimist[64];
-	if (joint->m_controlRotation)
+	ImGui::SeparatorText("linear actuator");
 	{
-		snprintf(enableLimist, sizeof(enableLimist) - 1, "true");
-	}
-	else
-	{
-		snprintf(enableLimist, sizeof(enableLimist) - 1, "false");
-	}
-
-	if (ImGui::BeginCombo("lock rotation##10", enableLimist))
-	{
-		if (ImGui::Selectable("true", joint->m_controlRotation))
+		ndReal value = ndReal(joint->m_linearSpring);
+		if (ImGui::InputFloat("spring const##0", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_controlRotation = true;
+			joint->m_linearSpring = ndMax(value, ndReal(0.0f));
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
-		if (ImGui::Selectable("false", !joint->m_controlRotation))
+		value = ndReal(joint->m_linearDamper);
+		if (ImGui::InputFloat("damper const##0", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_controlRotation = false;
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		ImGui::EndCombo();
-	}
-}
-
-void ndAssetEditor::EditRollerLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
-{
-	EditLoopJointGlobalMatrix(loopJoint);
-
-	ndMeshJointRoller* const joint = (ndMeshJointRoller*)*loopJoint->m_joint;
-
-	{
-		ImGui::SeparatorText("linear actuator params");
-		ndReal value = ndReal(joint->m_linearAxis.m_springK);
-		if (ImGui::InputFloat("spring const", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_linearAxis.m_springK = ndMax(value, ndReal(0.0f));
+			joint->m_linearDamper = ndMax(value, ndReal(0.0f));
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
-		value = ndReal(joint->m_linearAxis.m_damperC);
-		if (ImGui::InputFloat("damper const", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+		value = ndReal(joint->m_linearRegularizer);
+		if (ImGui::InputFloat("regularizer##0", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_linearAxis.m_damperC = ndMax(value, ndReal(0.0f));
+			joint->m_linearRegularizer = ndMax(value, ndReal(0.0f));
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
-		value = ndReal(joint->m_linearAxis.m_springDamperRegularizer);
-		if (ImGui::InputFloat("regularizer", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+		value = ndReal(joint->m_linearMaxForce);
+		if (ImGui::InputFloat("max force##0", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_linearAxis.m_springDamperRegularizer = ndMax(value, ndReal(0.0f));
+			joint->m_linearMaxForce = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-
-		char enableLimist[64];
-		if (joint->m_linearAxis.m_limitState)
-		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "true");
-		}
-		else
-		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "false");
-		}
-
-		if (ImGui::BeginCombo("limits on##10", enableLimist))
-		{
-			if (ImGui::Selectable("true", joint->m_linearAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_limitState = true;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			if (ImGui::Selectable("false", !joint->m_linearAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_limitState = false;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			ImGui::EndCombo();
-		}
-
-		if (joint->m_linearAxis.m_limitState)
-		{
-			value = ndReal(joint->m_linearAxis.m_minLimit);
-			if (ImGui::InputFloat("min limit", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_minLimit = ndClamp(value, ndReal(-D_LCP_MAX_VALUE), ndReal(0.0f));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			value = ndReal(joint->m_linearAxis.m_maxLimit);
-			if (ImGui::InputFloat("max limit", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_maxLimit = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
 		}
 	}
 
+	ImGui::SeparatorText("angular actuator");
+	bool rotationMode = joint->m_rotationEnabled ? true : false;
+	if (ImGui::Checkbox("enable rotation", &rotationMode))
 	{
-		ImGui::SeparatorText("angular actuator params");
-		ndReal value = ndReal(joint->m_angularAxis.m_springK);
-		if (ImGui::InputFloat("spring const##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_angularAxis.m_springK = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		value = ndReal(joint->m_angularAxis.m_damperC);
-		if (ImGui::InputFloat("damper const##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_angularAxis.m_damperC = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		value = ndReal(joint->m_angularAxis.m_springDamperRegularizer);
-		if (ImGui::InputFloat("regularizer##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_angularAxis.m_springDamperRegularizer = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
+		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+		joint->m_rotationEnabled = rotationMode ? 1 : 0;
+		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+	}
 
-		char enableLimist[64];
-		if (joint->m_angularAxis.m_limitState)
+	{
+		ndReal value = ndReal(joint->m_angularSpring);
+		if (ImGui::InputFloat("spring const##1", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "true");
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			joint->m_angularSpring = ndMax(value, ndReal(0.0f));
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
-		else
+		value = ndReal(joint->m_angularDamper);
+		if (ImGui::InputFloat("damper const##1", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "false");
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			joint->m_angularDamper = ndMax(value, ndReal(0.0f));
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
-
-		if (ImGui::BeginCombo("limits on##5", enableLimist))
+		value = ndReal(joint->m_angularRegularizer);
+		if (ImGui::InputFloat("regularizer##1", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
-			if (ImGui::Selectable("true", joint->m_angularAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_limitState = true;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			if (ImGui::Selectable("false", !joint->m_angularAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_limitState = false;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			ImGui::EndCombo();
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			joint->m_angularRegularizer = ndMax(value, ndReal(0.0f));
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
-
-		if (joint->m_angularAxis.m_limitState)
+		value = ndReal(joint->m_angularMaxTorque);
+		if (ImGui::InputFloat("max force##1", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 		{
-			value = ndReal(joint->m_angularAxis.m_minLimit);
-			if (ImGui::InputFloat("min limit##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_minLimit = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			value = ndReal(joint->m_angularAxis.m_maxLimit);
-			if (ImGui::InputFloat("max limit##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_maxLimit = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			joint->m_angularMaxTorque = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
+			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
 	}
 }
 
-void ndAssetEditor::EditCylinderLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
-{
-	EditLoopJointGlobalMatrix(loopJoint);
 
-	ndMeshJointCylinder* const joint = (ndMeshJointCylinder*)*loopJoint->m_joint;
-
-	{
-		ImGui::SeparatorText("linear actuator params");
-		ndReal value = ndReal(joint->m_linearAxis.m_springK);
-		if (ImGui::InputFloat("spring const", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_linearAxis.m_springK = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		value = ndReal(joint->m_linearAxis.m_damperC);
-		if (ImGui::InputFloat("damper const", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_linearAxis.m_damperC = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		value = ndReal(joint->m_linearAxis.m_springDamperRegularizer);
-		if (ImGui::InputFloat("regularizer", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_linearAxis.m_springDamperRegularizer = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-
-		char enableLimist[64];
-		if (joint->m_linearAxis.m_limitState)
-		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "true");
-		}
-		else
-		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "false");
-		}
-
-		if (ImGui::BeginCombo("limits on##10", enableLimist))
-		{
-			if (ImGui::Selectable("true", joint->m_linearAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_limitState = true;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			if (ImGui::Selectable("false", !joint->m_linearAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_limitState = false;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			ImGui::EndCombo();
-		}
-
-		if (joint->m_linearAxis.m_limitState)
-		{
-			value = ndReal(joint->m_linearAxis.m_minLimit);
-			if (ImGui::InputFloat("min limit", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_minLimit = ndClamp(value, ndReal(-D_LCP_MAX_VALUE), ndReal(0.0f));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			value = ndReal(joint->m_linearAxis.m_maxLimit);
-			if (ImGui::InputFloat("max limit", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_linearAxis.m_maxLimit = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-		}
-	}
-
-	{
-		ImGui::SeparatorText("angular actuator params");
-		ndReal value = ndReal(joint->m_angularAxis.m_springK);
-		if (ImGui::InputFloat("spring const##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_angularAxis.m_springK = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		value = ndReal(joint->m_angularAxis.m_damperC);
-		if (ImGui::InputFloat("damper const##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_angularAxis.m_damperC = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-		value = ndReal(joint->m_angularAxis.m_springDamperRegularizer);
-		if (ImGui::InputFloat("regularizer##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-		{
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			joint->m_angularAxis.m_springDamperRegularizer = ndMax(value, ndReal(0.0f));
-			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		}
-
-		char enableLimist[64];
-		if (joint->m_angularAxis.m_limitState)
-		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "true");
-		}
-		else
-		{
-			snprintf(enableLimist, sizeof(enableLimist) - 1, "false");
-		}
-
-		if (ImGui::BeginCombo("limits on##5", enableLimist))
-		{
-			if (ImGui::Selectable("true", joint->m_angularAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_limitState = true;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			if (ImGui::Selectable("false", !joint->m_angularAxis.m_limitState))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_limitState = false;
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			ImGui::EndCombo();
-		}
-
-		if (joint->m_angularAxis.m_limitState)
-		{
-			value = ndReal(joint->m_angularAxis.m_minLimit);
-			if (ImGui::InputFloat("min limit##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_minLimit = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-			value = ndReal(joint->m_angularAxis.m_maxLimit);
-			if (ImGui::InputFloat("max limit##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-			{
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-				joint->m_angularAxis.m_maxLimit = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-			}
-		}
-	}
-}
-
-void ndAssetEditor::EditWheelLoopJoint(ndSharedPtr<ndMeshLoopJoint>& loopJoint)
-{
-	EditLoopJointGlobalMatrix(loopJoint);
-
-	ndMeshJointWheel* const joint = (ndMeshJointWheel*)*loopJoint->m_joint;
-
-	ImGui::SeparatorText("actuator params");
-	ndReal value = ndReal(joint->m_desc->m_springK);
-	if (ImGui::InputFloat("spring const", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_springK = ndMax(value, ndReal(0.0f));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-	value = ndReal(joint->m_desc->m_damperC);
-	if (ImGui::InputFloat("damper const##5", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_damperC = ndMax(value, ndReal(0.0f));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-	value = ndReal(joint->m_desc->m_regularizer);
-	if (ImGui::InputFloat("regularizer", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_regularizer = ndMax(value, ndReal(0.0f));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-
-	value = ndReal(joint->m_desc->m_upperStop);
-	if (ImGui::InputFloat("upper stop", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_upperStop = ndClamp(value, ndReal(0.0f), ndReal(10.0f));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-	value = ndReal(joint->m_desc->m_lowerStop);
-	if (ImGui::InputFloat("lower stop", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_lowerStop = ndClamp(value, ndReal(-10.0f), ndReal(0.0f));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-
-	value = ndReal(joint->m_desc->m_steeringAngle);
-	if (ImGui::InputFloat("steering angle", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_steeringAngle = ndClamp(value, ndReal(0.0f), ndReal(45.0f));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-
-	value = ndReal(joint->m_desc->m_brakeTorque);
-	if (ImGui::InputFloat("brake torque", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_brakeTorque = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-
-	value = ndReal(joint->m_desc->m_handBrakeTorque);
-	if (ImGui::InputFloat("hand brake torque", &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
-	{
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-		joint->m_desc->m_handBrakeTorque = ndClamp(value, ndReal(0.0f), ndReal(D_LCP_MAX_VALUE));
-		m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
-	}
-}
-#endif
