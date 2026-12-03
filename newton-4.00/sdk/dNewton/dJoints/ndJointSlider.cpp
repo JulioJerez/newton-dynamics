@@ -115,25 +115,10 @@ void ndJointSlider::GetLimits(ndFloat32& minLimit, ndFloat32& maxLimit) const
 	maxLimit = m_axis.m_maxLimit;
 }
 
-//bool ndJointSlider::GetMaxForceState() const
-//{
-//	return m_forceState ? true : false;
-//}
-//
-//void ndJointSlider::SetMaxForceState(bool state)
-//{
-//	m_forceState = state ? true : false;
-//}
-//
-//ndFloat32 ndJointSlider::GetMaxForce() const
-//{
-//	return m_maxForce;
-//}
-//
-//void ndJointSlider::SetMaxForce(ndFloat32 force)
-//{
-//	m_maxForce = ndClamp(force, ndFloat32(0.1f), D_LCP_MAX_VALUE);
-//}
+bool ndJointSlider::GetJointHitLimits() const
+{
+	return m_axis.m_hitLimits ? true : false;
+}
 
 void ndJointSlider::SetAsMotor(ndFloat32 speed, ndFloat32 maxForce)
 {

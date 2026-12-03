@@ -19,22 +19,42 @@
 class ndGoughStewartPlatform : public ndModelNotify
 {
     public:
-    ndGoughStewartPlatform(ndModelArticulation* const platform)
+    ndGoughStewartPlatform(ndModelArticulation* const platform, const ndMesh* const rootMesh)
         :ndModelNotify()
     {
         SetModel(platform);
+
+        const ndMesh* const top = rootMesh->FindByName("tableTop");
+        ndAssert(top);
+        const ndMeshCustomPropertyFloat* const x = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_x");
+        const ndMeshCustomPropertyFloat* const y = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_y");
+        const ndMeshCustomPropertyFloat* const z = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_z");
+        const ndMeshCustomPropertyFloat* const pitch = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_pitch");
+        const ndMeshCustomPropertyFloat* const yaw = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_yaw");
+        const ndMeshCustomPropertyFloat* const roll = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_roll");
+
+        m_x = x->m_value;
+        m_y = y->m_value;
+        m_z = z->m_value;
+        m_pitch = pitch->m_value;
+        m_yaw = yaw->m_value;
+        m_roll = roll->m_value;
     }
 
     void Update(ndFloat32 timestep, ndInt32 threadId) override
     {
         ndModelNotify::Update(timestep, threadId);
-
     }
 
-    ndWeakPtr<ndDemoEntityManager> m_scene;
+    ndReal m_x;
+    ndReal m_y;
+    ndReal m_z;
+    ndReal m_pitch;
+    ndReal m_yaw;
+    ndReal m_roll;
 };
 
-class GoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
+class ndGoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
 {
     public:
 
@@ -43,20 +63,68 @@ class GoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
         public:
         ndKeyFrame()
             :m_x(ndReal(0.0f))
-            ,m_y(ndReal(0.15f))
+            ,m_y(ndReal(0.0f))
             ,m_z(ndReal(0.0f))
+            ,m_pitch(ndReal(0.0f))
+            ,m_yaw(ndReal(0.0f))
+            ,m_roll(ndReal(0.0f))
         {
         }
     
         ndReal m_x;
         ndReal m_y;
         ndReal m_z;
+        ndReal m_pitch;
+        ndReal m_yaw;
+        ndReal m_roll;
     };
 
-    GoughStewartPlatformUI(ndGoughStewartPlatform* const platform)
+    class ndWorkSpaceState : public ndFixSizeArray<ndKeyFrame, 8>
+    {
+        public:
+        ndWorkSpaceState()
+            :ndFixSizeArray<ndKeyFrame, 8>(0)
+            ,m_index(0)
+            ,m_full(false)
+        {
+        }
+
+        void SelectValidState(ndGoughStewartPlatformUI* const owner, const ndKeyFrame& validState)
+        {
+            if (m_full)
+            {
+                if (owner->CheckLimits())
+                {
+                    m_index = (m_index + 1) % GetCapacity();
+                    (*this)[ndInt32(m_index)] = validState;
+                }
+                else
+                {
+                    // find the last legal state
+                    owner->m_keyFrame = (*this)[ndInt32(m_index)];
+                    m_index = (m_index - 1) % GetCapacity();
+                }
+            }
+            else if (owner->CheckLimits())
+            {
+                m_index++;
+                PushBack(validState);
+                if (ndInt32(m_index) == GetCapacity())
+                {
+                    m_full = true;
+                    m_index = ndUnsigned32 (GetCapacity() - 1);
+                }
+            }
+        }
+
+        ndUnsigned32 m_index;
+        bool m_full;
+    };
+
+    ndGoughStewartPlatformUI(ndGoughStewartPlatform* const platform)
         :ndDemoUIpanel()
+        ,m_bounds()
         ,m_keyFrame()
-        ,m_savedKeyFrame()
         ,m_effector(nullptr)
     {
         auto ConfigModel = [this](ndModelArticulation::ndNode* const node)
@@ -65,31 +133,45 @@ class GoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
             {
                 if (node->m_joint->IsType(ndJointHinge::StaticClassName()))
                 {
-                    m_limits.Append(static_cast<ndJointHinge*>(*node->m_joint));
+                    static_cast<ndJointHinge*>(*node->m_joint)->SetLimitState(false);
+                } 
+                else if (node->m_joint->IsType(ndJointSlider::StaticClassName()))
+                {
+                    m_limits.Append(static_cast<ndJointSlider*>(*node->m_joint));
                 }
-                if (node->m_joint->IsType(ndIk6DofEffector::StaticClassName()))
+                else if (node->m_joint->IsType(ndIk6DofEffector::StaticClassName()))
                 {
                     m_effector = static_cast<ndIk6DofEffector*>(*node->m_joint);
                 }
             }
         };
         platform->GetModel()->GetAsModelArticulation()->NodeIterator(ConfigModel);
+
+        m_bounds.m_x = platform->m_x * ndReal(0.5f);
+        m_bounds.m_y = platform->m_y;
+        m_bounds.m_z = platform->m_z * ndReal(0.5f);
+
+        m_bounds.m_pitch = platform->m_pitch * ndReal(0.5f);
+        m_bounds.m_yaw = platform->m_yaw * ndReal(0.5f);
+        m_bounds.m_roll = platform->m_roll * ndReal(0.5f);
+
+        m_keyFrame.m_y = platform->m_y * 0.4f;
     }
 
     bool CheckLimits() const
     {
-        for (ndList<ndJointHinge*>::ndNode* node = m_limits.GetFirst(); node; node = node->GetNext())
+        for (ndList<ndJointSlider*>::ndNode* node = m_limits.GetFirst(); node; node = node->GetNext())
         {
-            const ndJointHinge* const hinge = node->GetInfo();
+            const ndJointSlider* const hinge = node->GetInfo();
             
             ndFloat32 minLimit;
             ndFloat32 maxLimit;
             hinge->GetLimits(minLimit, maxLimit);
-            ndFloat32 angle = hinge->GetAngle();
+            ndFloat32 posit = hinge->GetPosit();
 
-            minLimit += 3.0f * ndDegreeToRad;
-            maxLimit -= 3.0f * ndDegreeToRad;
-            if ((angle > maxLimit) || (angle < minLimit))
+            minLimit += 0.02f;
+            maxLimit -= 0.01f;
+            if ((posit > maxLimit) || (posit < minLimit))
             {
                 return false;
             }
@@ -100,41 +182,44 @@ class GoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
     virtual void Update(ndDemoEntityManager* const) override
     {
         ndVector color(1.0f, 1.0f, 0.0f, 0.0f);
+
+        const ndKeyFrame saveKeyFrame(m_keyFrame);
         
-        ImGui::SliderFloat("x", &m_keyFrame.m_x, -0.2f, 0.2f);
-        ImGui::SliderFloat("y", &m_keyFrame.m_y,  0.0f, 0.3f);
-        ImGui::SliderFloat("z", &m_keyFrame.m_z, -0.2f, 0.2f);
+        // save the keyframe
+        ImGui::SliderFloat("x", &m_keyFrame.m_x, -m_bounds.m_x, m_bounds.m_x);
+        ImGui::SliderFloat("y", &m_keyFrame.m_y, 0.0f, m_bounds.m_y);
+        ImGui::SliderFloat("z", &m_keyFrame.m_z, -m_bounds.m_z, m_bounds.m_z);
+
+        ImGui::SliderFloat("pitch", &m_keyFrame.m_pitch, -m_bounds.m_pitch, m_bounds.m_pitch);
+        ImGui::SliderFloat("yaw", &m_keyFrame.m_yaw, -m_bounds.m_yaw, m_bounds.m_yaw);
+        ImGui::SliderFloat("roll", &m_keyFrame.m_roll, -m_bounds.m_roll, m_bounds.m_roll);
 
         if (m_effector)
         {
             auto BuildMatrix = [this]()
             {
-                ndMatrix matrix(ndGetIdentityMatrix());
+                ndMatrix matrix(ndPitchMatrix(m_keyFrame.m_pitch * ndDegreeToRad) * ndYawMatrix(m_keyFrame.m_yaw * ndDegreeToRad) * ndRollMatrix(m_keyFrame.m_roll * ndDegreeToRad));
                 matrix.m_posit.m_x = m_keyFrame.m_x;
                 matrix.m_posit.m_y = m_keyFrame.m_y;
                 matrix.m_posit.m_z = m_keyFrame.m_z;
                 return matrix;
             };
 
-            ndMatrix matrix(BuildMatrix());
+            const ndMatrix matrix(BuildMatrix());
             const ndMatrix changeTest(matrix * m_effector->GetOffsetMatrix().OrthoInverse());
             if (!changeTest.TestIdentity(5.0e-3f))
             {
-                if (!CheckLimits())
-                {
-                    m_keyFrame = m_savedKeyFrame;
-                    matrix = BuildMatrix();
-                }
                 m_effector->SetOffsetMatrix(matrix);
-                m_savedKeyFrame = m_keyFrame;
+                m_worlkSpace.SelectValidState(this, saveKeyFrame);
             }
         }
     }
 
+    ndKeyFrame m_bounds;
     ndKeyFrame m_keyFrame;
-    ndKeyFrame m_savedKeyFrame;
-    ndList<ndJointHinge*> m_limits;
+    ndList<ndJointSlider*> m_limits;
     ndWeakPtr<ndIk6DofEffector> m_effector;
+    ndWorkSpaceState m_worlkSpace;
 };
 
 static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, const ndMatrix& location)
@@ -156,6 +241,8 @@ static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, c
 	// set the matrix location to both visual and physic
 	const ndModelArticulation::ndNode* const rootNode = articulation->GetRoot();
 	const ndMatrix matrix(rootNode ? rootNode->m_body->GetMatrix() * location : location);
+
+    // this override thet frame interpolation transform
 	sceneMesh->SetTransform(matrix);
 	sceneMesh->SetTransform(matrix);
 	model->GetAsModelArticulation()->SetTransform(matrix);
@@ -164,11 +251,7 @@ static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, c
     const ndMesh* const rootMesh = *loader.m_mesh;
     auto BindApplicationData = [scene, articulation, rootMesh, &sceneMesh](ndModelArticulation::ndNode* const node)
     {
-        if (articulation->IsCloseLoop(node))
-        {
-            ndTrace(("do somthing\n"));
-        }
-        else
+        if (!articulation->IsCloseLoop(node))
         {
             const ndMesh* const meshNode = rootMesh->FindByClosestMatch(node->m_name);
             ndAssert(meshNode);
@@ -188,6 +271,7 @@ static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, c
                 ndDemoEntityNotify* const fastNotify = (ndDemoEntityNotify*)*notify;
                 fastNotify->m_capSpeed = ndFloat32(30.0f);
                 node->m_body->GetAsBodyDynamic()->SetMaxLinearAndAngularIntegrationStep(node->m_body->GetAsBodyDynamic()->GetMaxAngularStep(), ndFloat32(10.0f));
+                node->m_body->SetNotifyCallback(notify);
             }
 
             if (node->m_joint)
@@ -201,13 +285,11 @@ static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, c
                     node->m_body->GetAsBodyDynamic()->SetMaxLinearAndAngularIntegrationStep(ndFloat32(360.0f) * ndDegreeToRad, node->m_body->GetAsBodyDynamic()->GetMaxLinearStep());
                 }
             }
-            node->m_body->SetNotifyCallback(notify);
         }
     };
     articulation->NodeIterator(BindApplicationData);
 
-    // add a ui controller 
-    ndSharedPtr<ndModelNotify> controller(new ndGoughStewartPlatform(articulation));
+    ndSharedPtr<ndModelNotify> controller(new ndGoughStewartPlatform(articulation, rootMesh));
     model->SetNotifyCallback(controller);
 
 	return model;
@@ -225,12 +307,29 @@ void ndBasicLoopJoints(ndDemoEntityManager* const scene)
 	world->AddModel(testModel);
 
     // add an ui control panel
-	ndSharedPtr<ndDemoEntityManager::ndDemoUIpanel> controlPanel(new GoughStewartPlatformUI((ndGoughStewartPlatform*)*testModel->GetNotifyCallback()));
+	ndSharedPtr<ndDemoEntityManager::ndDemoUIpanel> controlPanel(new ndGoughStewartPlatformUI((ndGoughStewartPlatform*)*testModel->GetNotifyCallback()));
 	scene->SetDemoUIpanel(controlPanel);
 
-	matrix.m_posit.m_x -= 8.0f;
-	matrix.m_posit.m_y += 2.0f;
-	matrix.m_posit.m_z += 2.0f;
+    // add some propes for testiong
+    class PlaceMatrix : public ndMatrix
+    {
+        public:
+        PlaceMatrix(ndFloat32 x, ndFloat32 y, ndFloat32 z)
+            :ndMatrix(ndGetIdentityMatrix())
+        {
+            m_posit.m_x = x;
+            m_posit.m_y = y;
+            m_posit.m_z = z;
+        }
+    };
+
+    AddBox(scene, PlaceMatrix(0.0f, 0.0f, 1.0f), 1.0f, 0.25f, 0.25f, 0.25f);
+    AddBox(scene, PlaceMatrix(0.0f, 0.5f, 2.0f), 2.0f, 0.25f, 0.25f, 0.25f);
+    AddBox(scene, PlaceMatrix(0.0f, 1.0f, 3.0f), 4.0f, 0.25f, 0.25f, 0.25f);
+
+	matrix.m_posit.m_x -= 5.0f;
+	matrix.m_posit.m_y += 1.0f;
+	matrix.m_posit.m_z += 0.0f;
 	ndQuaternion rotation(ndVector(0.0f, 1.0f, 0.0f, 0.0f), 0.0f * ndDegreeToRad);
 	scene->SetCameraMatrix(rotation, matrix.m_posit);
 }

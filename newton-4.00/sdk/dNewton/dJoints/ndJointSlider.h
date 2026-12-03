@@ -35,6 +35,7 @@ class ndJointSlider: public ndJointBilateralConstraint
 	D_NEWTON_API void SetLimitState(bool state);
 	D_NEWTON_API void SetLimits(ndFloat32 minLimit, ndFloat32 maxLimit);
 	D_NEWTON_API void GetLimits(ndFloat32& minLimit, ndFloat32& maxLimit) const;
+	D_NEWTON_API bool GetJointHitLimits() const override;
 
 	D_NEWTON_API void SetAsMotor(ndFloat32 speed, ndFloat32 maxForce);
 	D_NEWTON_API virtual void SetAsSpringDamper(ndFloat32 regularizer, ndFloat32 spring, ndFloat32 damper);

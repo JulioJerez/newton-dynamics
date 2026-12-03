@@ -267,8 +267,12 @@ void ndBasicStacks (ndDemoEntityManager* const scene)
 	//ndInt32 pyramidHigh = 20;
 	ndInt32 pyramidHigh = 30;
 	//ndInt32 pyramidHigh = 50;
-	//for (ndInt32 i = 0; i < 1; ++i)
-	for (ndInt32 i = 0; i < 22; ++i)
+
+	//const ndInt32 numberOfPyramids = 1;
+	//const ndInt32 numberOfPyramids = 4;
+	const ndInt32 numberOfPyramids = 22;
+	//const ndInt32 numberOfPyramids = 45; // if you dare
+	for (ndInt32 i = 0; i < numberOfPyramids; ++i)
 	{
 		BuildPyramidStacks(scene, 1.0f, origin, ndVector(0.5f, 0.25f, 0.8f, 0.0f), pyramidHigh);
 		origin.m_x += 4.0f;
