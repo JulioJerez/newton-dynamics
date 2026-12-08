@@ -404,6 +404,9 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 			ndInt32 indexStart = 0;
 			scale.m_w = ndFloat32(0.0f);
 
+			ndArray<ndMeshEffect::ndMaterial>& materials = geometry->GetMaterials();
+			materials.PushBack(ndMeshEffect::ndMaterial());
+
 			geometry->BeginBuild();
 			for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
 			{
@@ -438,7 +441,7 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 				}
 				if (!instance)
 				{
-					// if convex hul fails, make a static mesh collision
+					// if convex hull fails, make a static mesh collision
 					node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
 					instance = ndSharedPtr<ndShapeInstance>(geometry->CreateCollisionTree(true));
 				}
