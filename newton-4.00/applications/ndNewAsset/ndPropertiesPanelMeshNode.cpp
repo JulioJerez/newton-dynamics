@@ -558,6 +558,71 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 					}
 				}
+
+				ImGui::SeparatorText("primitiveType");
+				{
+					char name[256];
+					snprintf(name, sizeof(name) - 1, "%s", m_currentSelection->GetPrimitiveType(m_currentSelection->GetGeometryPrimitiveType()));
+					if (ImGui::BeginCombo(" ##10", name))
+					{
+						auto SetDropdownList = [this](const char* const name)
+						{
+							const char* const selectedName = m_currentSelection->GetPrimitiveType(m_currentSelection->GetGeometryPrimitiveType());
+							bool selected = strcmp(name, selectedName) ? false : true;
+							if (ImGui::Selectable(name, selected))
+							{
+								if (strcmp(name, m_currentSelection->GetPrimitiveType(ndMesh::m_cube)) == 0)
+								{
+									m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+									ndMesh::ndPrimitveTypeParameters parameter;
+									parameter.m_box.m_x = ndFloat32(1.0f);
+									parameter.m_box.m_y = ndFloat32(1.0f);
+									parameter.m_box.m_z = ndFloat32(1.0f);
+									m_currentSelection->SetPrimitiveTypeParameters(parameter);
+									m_currentSelection->SetGeometryPrimitiveType(ndMesh::m_cube);
+									m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								}
+								//else if (strcmp(name, ndMeshTransformModifierUserDefined::StaticClassName()) == 0)
+								//{
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//	m_subSelection = m_transformModifier;
+								//	modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierUserDefined(*m_currentSelection));
+								//	m_currentSelection->SetModifier(modifier);
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//}
+								//else if (strcmp(name, ndMeshTransformModifierLookAt::StaticClassName()) == 0)
+								//{
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//	m_subSelection = m_transformModifier;
+								//	modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierLookAt(*m_currentSelection, nullptr));
+								//	m_currentSelection->SetModifier(modifier);
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//}
+								//else if (strcmp(name, ndMeshTransformModifierTwoLinksIK::StaticClassName()) == 0)
+								//{
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//	m_subSelection = m_transformModifier;
+								//	modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierTwoLinksIK(*m_currentSelection, nullptr));
+								//	m_currentSelection->SetModifier(modifier);
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//}
+								else
+								{
+									//ndAssert(0);
+								}
+							}
+						};
+
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cube));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cone));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_sphere));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cylinder));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_convexHull));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_champheredCylinder));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_polygonalMesh));
+						ImGui::EndCombo();
+					}
+				}
 			}
 		}
 

@@ -65,9 +65,13 @@ ndMesh::ndMesh()
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
+	,m_primitiveType(m_polygonalMesh)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
+	m_primitiveParameters.m_box.m_x = 0.0f;
+	m_primitiveParameters.m_box.m_y = 0.0f;
+	m_primitiveParameters.m_box.m_z = 0.0f;
 }
 
 ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
@@ -86,9 +90,14 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
+	,m_primitiveType(m_polygonalMesh)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
+	m_primitiveParameters.m_box.m_x = 0.0f;
+	m_primitiveParameters.m_box.m_y = 0.0f;
+	m_primitiveParameters.m_box.m_z = 0.0f;
+
 	if (m_mesh->GetVertexCount())
 	{
 		switch (mapping)
@@ -159,6 +168,8 @@ ndMesh::ndMesh(const ndMesh& src)
 	,m_customProperties()
 	,m_boneTarget(src.m_boneTarget)
 	,m_type(src.m_type)
+	,m_primitiveType(src.m_primitiveType)
+	,m_primitiveParameters(src.m_primitiveParameters)
 	,m_assetToolFlags(src.m_assetToolFlags)
 	,m_isVisible(src.m_isVisible)
 {
@@ -327,6 +338,51 @@ void ndMesh::SetNodeType(ndNodeType type)
 	m_type = type;
 }
 
+ndMesh::ndGeometryPrimitiveType ndMesh::GetGeometryPrimitiveType() const
+{
+	return m_primitiveType;
+}
+
+void ndMesh::SetGeometryPrimitiveType(ndGeometryPrimitiveType type)
+{
+	m_primitiveType = type;
+}
+
+const char* ndMesh::GetPrimitiveType(ndGeometryPrimitiveType type) const
+{
+	switch(type)
+	{
+		case m_cube:
+			return "cube";
+		case m_cone:
+			return "cone";
+		case m_sphere:
+			return "sphere";
+		case m_capsule:
+			return "capsule";
+		case m_cylinder:
+			return "cylinder";
+		case m_convexHull:
+			return "convexHull";
+		case m_champheredCylinder:
+			return "champheredCylinder";
+		case m_polygonalMesh:
+			return "polygonalMesh";
+	}
+	return "polygonalMesh";
+}
+
+ndMesh::ndPrimitveTypeParameters ndMesh::GetPrimitiveTypeParameters() const
+{
+	return m_primitiveParameters;
+}
+
+void ndMesh::SetPrimitiveTypeParameters(ndPrimitveTypeParameters parameters)
+{
+	m_primitiveParameters = parameters;
+}
+
+
 bool ndMesh::GetVisibility() const
 {
 	return m_isVisible;
@@ -441,6 +497,7 @@ bool ndMesh::operator==(const ndMesh& other) const
 	test = test && (m_matrix * other.m_matrix.OrthoInverse()).TestIdentity();
 	test = test && (m_geometryMatrix * other.m_geometryMatrix.OrthoInverse()).TestIdentity();
 	test = test && (m_type * other.m_type);
+	test = test && (m_primitiveType * other.m_primitiveType);
 	test = test && (m_parent * other.m_parent);
 
 	const ndVector target(m_boneTarget - other.m_boneTarget);

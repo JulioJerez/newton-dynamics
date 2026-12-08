@@ -665,6 +665,53 @@ void AnimateSkeleton(const exportMeshNode* const model, FbxScene* const fbxScene
 }
 #endif
 
+
+void ApplyPhysicTransforms(ndMesh* const model)
+{
+	//ndFixSizeArray<ndMesh*, 256> stack;
+	//ndFixSizeArray<ndMatrix, 256> parentMatrixStack;
+	//
+	//stack.PushBack(model);
+	//parentMatrixStack.PushBack(ndGetIdentityMatrix());
+	//
+	//while (stack.GetCount())
+	//{
+	//	ndMesh* const node = stack.Pop();
+	//	ndMatrix parentMatrix(parentMatrixStack.Pop());
+	//	ndMatrix localMatrix(node->GetMatrix());
+	//
+	//	ndMatrix matrix(localMatrix * parentMatrix);
+	//	for (ndList<ndSharedPtr<ndMesh>>::ndNode* child = node->GetChildren().GetFirst(); child; child = child->GetNext())
+	//	{
+	//		stack.PushBack(*child->GetInfo());
+	//		parentMatrixStack.PushBack(matrix);
+	//	}
+	//}
+
+	auto ApplyTransform = [](ndMesh* const node)
+	{
+		if (node->GetJoint())
+		{
+			const ndMatrix nodeMatrix(node->GetMatrix());
+
+			node->SetMatrix(node->GetJoint()->m_localFrame0 * nodeMatrix);
+			//node->GetJoint()->m_localFrame0 = ndGetIdentityMatrix();
+			const ndMatrix offsetMatrix(nodeMatrix * node->GetMatrix().OrthoInverse());
+			if (node->GetGeometry())
+			{
+				node->SetGeometryMatrix(node->GetGeometryMatrix() * offsetMatrix);
+			}
+
+			for (ndList<ndSharedPtr<ndMesh>>::ndNode* childNode = node->GetChildren().GetFirst(); childNode; childNode = childNode->GetNext())
+			{
+				ndMesh* const child = *childNode->GetInfo();
+				child->SetMatrix(child->GetMatrix() * offsetMatrix);
+			}
+		}
+	};
+	model->NodeIterator(ApplyTransform);
+}
+
 int main(int argc, char** argv)
 {
 	if (argc < 3)
@@ -705,6 +752,9 @@ int main(int argc, char** argv)
 		FBXSDK_printf("error: failed to initialize fbx sdk\n");
 		return 1;
 	}
+
+	// make sure wul back the transform int the mesh so that blender does not has usses with
+	ApplyPhysicTransforms(*loader.m_mesh);
 
 	// Create the scene.
 	bool lResult = CreateScene(*loader.m_mesh, fbxManager, fbxScene, dst.GetPath());

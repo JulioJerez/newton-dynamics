@@ -44,7 +44,7 @@ class ndMesh : public ndClassAlloc
 		m_boneEnd,
 		m_collisionShape,
 	};
-	
+
 	class ndCurveValue
 	{
 		public:
@@ -80,8 +80,31 @@ class ndMesh : public ndClassAlloc
 				Append(ptr->GetInfo());
 			}
 		}
-
 		ndReal m_lenght;
+	};
+
+	enum ndGeometryPrimitiveType
+	{
+		m_cube,
+		m_cone,
+		m_sphere,
+		m_capsule,
+		m_cylinder,
+		m_convexHull,
+		m_champheredCylinder,
+		m_polygonalMesh,
+	};
+
+	union ndPrimitveTypeParameters
+	{
+		ndBoxInfo m_box;
+		ndConeInfo m_cone;
+		ndSphereInfo m_sphere;
+		ndCapsuleInfo m_capsule;
+		ndCollisionBvhInfo m_bvh;
+		ndCylinderInfo m_cylinder;
+		ndConvexHullInfo m_convexhull;
+		ndChamferCylinderInfo m_chamferCylinder;
 	};
 
 	D_BASE_CLASS_REFLECTION(ndMesh)
@@ -170,6 +193,13 @@ class ndMesh : public ndClassAlloc
 	D_NEWTON_API ndNodeType GetNodeType() const;
 	D_NEWTON_API void SetNodeType(ndNodeType type);
 
+	D_NEWTON_API ndGeometryPrimitiveType GetGeometryPrimitiveType() const;
+	D_NEWTON_API void SetGeometryPrimitiveType(ndGeometryPrimitiveType type);
+	D_NEWTON_API const char* GetPrimitiveType(ndGeometryPrimitiveType type) const;
+
+	D_NEWTON_API ndPrimitveTypeParameters GetPrimitiveTypeParameters() const;
+	D_NEWTON_API void SetPrimitiveTypeParameters(ndPrimitveTypeParameters parameters);
+
 	D_NEWTON_API bool GetVisibility() const;
 	D_NEWTON_API void SetVisibility(bool flag);
 
@@ -236,6 +266,8 @@ class ndMesh : public ndClassAlloc
 	ndList<ndSharedPtr<ndMeshCustomProperty>> m_customProperties;
 	ndVector m_boneTarget;
 	ndNodeType m_type;
+	ndGeometryPrimitiveType m_primitiveType;
+	ndPrimitveTypeParameters m_primitiveParameters;
 	ndInt32 m_assetToolFlags;
 	bool m_isVisible;
 
@@ -323,7 +355,6 @@ class ndRenderMaterials : public ndMesh
 
 	ndList<ndSharedPtr<ndMaterial>> m_materialList;
 };
-
 
 #endif
 

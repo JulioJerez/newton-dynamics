@@ -436,6 +436,7 @@ void ndAssetEditor::ShowMainMenuBar()
 					// -roller
 					// -spherical
 					// -cylindrical
+					// -doublehinge
 
 					// for mesh runtine manipulation:
 					// -hidden 
