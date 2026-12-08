@@ -38,8 +38,6 @@
 #include "ndStack.h"
 #include "ndMatrix.h"
 #include "ndMeshEffect.h"
-//#include "dgWorld.h"
-//#include "ndMeshEffect.h"
 
 #if 0
 #define dgABF_MAX_ITERATIONS		5
@@ -1635,7 +1633,6 @@ void ndMeshEffect::AngleBaseFlatteningMapping (ndInt32 material, dgReportProgres
 }
 
 #endif
-
 
 void ndMeshEffect::CalculateNormals(ndFloat64 angleInRadians)
 {
