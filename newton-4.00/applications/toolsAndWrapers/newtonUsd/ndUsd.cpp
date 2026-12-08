@@ -386,11 +386,25 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 
 			if (dynamicBody)
 			{
-				ndMeshCollisionShapeBox* const box = new ndMeshCollisionShapeBox();
-				box->m_x = 0.5f * scale.m_x;
-				box->m_y = 0.5f * scale.m_y;
-				box->m_z = 0.5f * scale.m_z;
-				ndSharedPtr<ndMeshCollisionShape> shape(box);
+				ndMeshCollisionShapeBox* const shapePtr = new ndMeshCollisionShapeBox();
+				shapePtr->m_x = 0.5f * scale.m_x;
+				shapePtr->m_y = 0.5f * scale.m_y;
+				shapePtr->m_z = 0.5f * scale.m_z;
+				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
+				dynamicBody->m_shapeInstance.m_shape = shape;
+			}
+		}
+		if (!strcmp(keyword, "sphere"))
+		{
+			primitiveParamerers.m_sphere.m_radius = scale.m_x;
+			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_sphere);
+			node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
+
+			if (dynamicBody)
+			{
+				ndMeshCollisionShapeSphere* const shapePtr = new ndMeshCollisionShapeSphere();
+				shapePtr->m_radius = 0.5f * scale.m_x;
+				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
 				dynamicBody->m_shapeInstance.m_shape = shape;
 			}
 		}
@@ -398,59 +412,100 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 		{
 			ndAssert(faceVertexArray.GetCount());
 
-			// we have a visual mesh, build the mesh effect
-			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect);
-
-			ndInt32 indexStart = 0;
 			scale.m_w = ndFloat32(0.0f);
 
-			ndArray<ndMeshEffect::ndMaterial>& materials = geometry->GetMaterials();
-			materials.PushBack(ndMeshEffect::ndMaterial());
-
-			geometry->BeginBuild();
-			for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
+			// we have a visual mesh, build the mesh effect
+			auto CreateGeometry = [&]()
 			{
-				geometry->BeginBuildFace();
-				const ndInt32 indexCount = faceVertexArray[j];
-				for (ndInt32 i = 0; i < indexCount; ++i)
+				ndInt32 indexStart = 0;
+				ndSharedPtr<ndMeshEffect> meshEffect(new ndMeshEffect);
+				ndArray<ndMeshEffect::ndMaterial>& materials = meshEffect->GetMaterials();
+				materials.PushBack(ndMeshEffect::ndMaterial());
+				meshEffect->BeginBuild();
+				for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
 				{
-					ndInt32 vetexIndex = faceVertexIndices[indexStart + i];
-					const ndBigVector point(scale * pointsArray[vetexIndex]);
-					const ndVector normal((normalsArray.GetCount() == faceVertexIndices.GetCount()) ? normalsArray[indexStart + i] : ndVector::m_zero);
-					const ndVector uv((uvArray.GetCount() == faceVertexIndices.GetCount()) ? uvArray[indexStart + i] : ndVector::m_zero);
-					geometry->AddMaterial(0);
-					geometry->AddPoint(point.m_x, point.m_y, point.m_z);
-					geometry->AddNormal(normal.m_x, normal.m_y, normal.m_z);
-					geometry->AddUV0(uv.m_x, uv.m_y);
+					meshEffect->BeginBuildFace();
+					const ndInt32 indexCount = faceVertexArray[j];
+					for (ndInt32 i = 0; i < indexCount; ++i)
+					{
+						ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
+						const ndBigVector point(scale * pointsArray[vertexIndex]);
+						const ndVector normal((normalsArray.GetCount() == faceVertexIndices.GetCount()) ? normalsArray[indexStart + i] : ndVector::m_zero);
+						const ndVector uv((uvArray.GetCount() == faceVertexIndices.GetCount()) ? uvArray[indexStart + i] : ndVector::m_zero);
+						meshEffect->AddMaterial(0);
+						meshEffect->AddPoint(point.m_x, point.m_y, point.m_z);
+						meshEffect->AddNormal(normal.m_x, normal.m_y, normal.m_z);
+						meshEffect->AddUV0(uv.m_x, uv.m_y);
+					}
+					indexStart += indexCount;
+					meshEffect->EndBuildFace();
 				}
-				indexStart += indexCount;
-				geometry->EndBuildFace();
-			}
-			geometry->EndBuild();
+				meshEffect->EndBuild();
+				return meshEffect;
+			};
+			ndSharedPtr<ndMeshEffect> geometry(CreateGeometry());
 			node->GetInfo()->SetGeometry(geometry);
 
 			// set the collision 
 			if (dynamicBody)
 			{
 				ndSharedPtr<ndShapeInstance> instance(nullptr);
+				bool optimize = true;
 				if (meshIsConvexHull)
 				{
-					// trye making a convex hull
+					// try making a convex hull
 					node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_convexHull);
 					instance = ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f));
+					if (!instance)
+					{
+						// this mesh is a flap plane and it could be upside down
+						// just duplicate the faces
+						optimize = false;
+						ndInt32 indexStart = 0;
+						bool hasUv = uvArray.GetCount() == faceVertexIndices.GetCount();
+						bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
+						const ndInt32 facesCount = ndInt32 (faceVertexArray.GetCount());
+						for (ndInt32 j = 0; j < facesCount; ++j)
+						{
+							const ndInt32 indexCount = faceVertexArray[j];
+							faceVertexArray.PushBack(indexCount);
+							for (ndInt32 i = indexCount - 1; i >= 0 ; --i)
+							{
+								if (hasNormals)
+								{
+									const ndVector normal(normalsArray[indexStart + i]);
+									normalsArray.PushBack(normal.Scale(-1.0f));
+								}
+								if (hasUv)
+								{
+									const ndVector uv(uvArray[indexStart + i]);
+									uvArray.PushBack(uv);
+								}
+								ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
+								faceVertexIndices.PushBack(vertexIndex);
+							}
+							indexStart += indexCount;
+						}
+						ndSharedPtr<ndMeshEffect> overideGeometry(CreateGeometry());
+						node->GetInfo()->SetGeometry(overideGeometry);
+					}
 				}
 				if (!instance)
 				{
 					// if convex hull fails, make a static mesh collision
 					node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
-					instance = ndSharedPtr<ndShapeInstance>(geometry->CreateCollisionTree(true));
+					instance = ndSharedPtr<ndShapeInstance>(node->GetInfo()->GetGeometry()->CreateCollisionTree(optimize));
 				}
 				instance->Serialize(&dynamicBody->m_shapeInstance);
 			}
 		}
+		else if (!strcmp(keyword, "xform"))
+		{
+			// skip these nodes.
+		}
 		else
 		{
-			//ndAssert(0);
+			ndAssert(0);
 		}
 	}
 	return true;

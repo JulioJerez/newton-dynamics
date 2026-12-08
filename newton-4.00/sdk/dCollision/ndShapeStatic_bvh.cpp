@@ -293,3 +293,8 @@ ndSharedPtr<ndMeshCollisionShape> ndShapeStatic_bvh::GetMeshShape() const
 
 	return ndSharedPtr<ndMeshCollisionShape>(shape);
 }
+
+void ndShapeStatic_bvh::ApplyScale(ndFloat32 scale)
+{
+	ndAabbPolygonSoup::ApplyScale(scale);
+}

@@ -848,6 +848,25 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 			mesh->ApplyTransform(newTransformGeo);
 		}
 
+		switch (node->m_primitiveType)
+		{
+			case m_cube:
+				node->m_primitiveParameters.m_box.m_x *= scale.m_x;
+				node->m_primitiveParameters.m_box.m_y *= scale.m_y;
+				node->m_primitiveParameters.m_box.m_z *= scale.m_z;
+				break;
+
+			case m_sphere:
+				node->m_primitiveParameters.m_sphere.m_radius *= scale.m_x;
+				break;
+
+			case m_polygonalMesh:
+				//do nothing
+				break;
+			default:;
+				ndAssert(0);
+		}
+
 		ndMesh::ndCurve& positCurve = node->GetPositCurve();
 		ndMesh::ndCurve& rotationCurve = node->GetRotationCurve();
 		if (positCurve.GetCount() || rotationCurve.GetCount())

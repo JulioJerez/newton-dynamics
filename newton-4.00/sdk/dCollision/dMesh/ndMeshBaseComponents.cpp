@@ -554,15 +554,11 @@ bool ndMeshCollisionShapeTree::operator==(const ndMeshCollisionShape& other) con
 	return test;
 }
 
-//void ndMeshCollisionShapeTree::ApplyScale(ndFloat32 scale)
-void ndMeshCollisionShapeTree::ApplyScale(ndFloat32 )
+void ndMeshCollisionShapeTree::ApplyScale(ndFloat32 scale)
 {
-	ndAssert(0);
-	//for (ndInt32 i = 0; i < m_points.GetCount(); ++i)
-	//{
-	//	m_points[i] = m_points[i].Scale(scale);
-	//	m_points[i].m_w = ndFloat32(1.0f);
-	//}
+	ndShapeStatic_bvh mesh(m_points, m_indices, m_nodes);
+	mesh.ApplyScale(scale);
+	mesh.Serialize(m_points, m_indices, m_nodes);
 }
 
 void ndMeshCollisionShapeTree::SerializeToXml(nd::TiXmlElement* const parent) const

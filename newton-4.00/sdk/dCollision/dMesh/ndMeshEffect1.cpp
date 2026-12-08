@@ -3288,14 +3288,12 @@ ndShapeInstance* ndMeshEffect::CreateCollisionTree(bool optimize) const
 		ndEdge* const face = &faceNode->GetInfo();
 		if ((face->m_mark != mark) && (face->m_incidentFace > 0)) 
 		{
-			//ndInt32 count = 0;
 			ndFixSizeArray<ndVector, 256> polygon;
 			ndEdge* ptr = face;
 			do 
 			{
 				const ndVector point(m_points.m_vertex[ptr->m_incidentVertex]);
 				polygon.PushBack(point);
-				//count++;
 				ptr->m_mark = mark;
 				ptr = ptr->m_next;
 			} while (ptr != face);

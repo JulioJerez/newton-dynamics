@@ -170,11 +170,22 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 			parameters.m_box.m_z = size.m_z;
 			ndShapeInstance box (ndSharedPtr<ndShape>(new ndShapeBox(parameters.m_box.m_x, parameters.m_box.m_y, parameters.m_box.m_z)));
 			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
-			//geometry->UniformBoxMapping(0, ndGetIdentityMatrix());
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
 			mesh->SetGeometryPrimitiveType(ndMesh::m_cube);
+		}
+		else if (!strcmp(nodePrimitiveType, "sphere"))
+		{
+			ndMesh::ndPrimitveTypeParameters parameters;
+			ndReal radios = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio");
+			parameters.m_sphere.m_radius = radios;
+			ndShapeInstance box(ndSharedPtr<ndShape>(new ndShapeSphere(radios)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
+
+			mesh->SetGeometry(geometry);
+			mesh->SetPrimitiveTypeParameters(parameters);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_sphere);
 		}
 		else if (!strcmp(nodePrimitiveType, "polygonalMesh"))
 		{
@@ -400,6 +411,11 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 				break;
 			}
 
+			case ndMesh::m_sphere:
+			{
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius);
+				break;
+			}
 			case ndMesh::m_polygonalMesh:
 			{
 				if (entry.m_meshNode->GetGeometry())
@@ -414,13 +430,6 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 			default:;
 				ndAssert(0);
 		}
-
-		//if (entry.m_meshNode->GetGeometry() && (entry.m_meshNode->m_primitiveType == ndMesh::m_polygonalMesh))
-		//{
-		//	nd::TiXmlElement* const geometry = new nd::TiXmlElement("geometry");
-		//	entry.m_parentXml->LinkEndChild(geometry);
-		//	entry.m_meshNode->GetGeometry()->SerializeToXml(geometry, bonesMap);
-		//}
 
 		if (entry.m_meshNode->m_rigidBody)
 		{

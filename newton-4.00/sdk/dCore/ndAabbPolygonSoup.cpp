@@ -789,230 +789,6 @@ void ndAabbPolygonSoup::ForAllSectorsRayHit (const ndFastRay& raySrc, ndFloat32 
 	}
 }
 
-void ndAabbPolygonSoup::ForAllSectors (const ndFastAabb& obbAabbInfo, const ndVector& boxDistanceTravel, ndFloat32, ndAaabbIntersectCallback callback, void* const context) const
-{
-	ndAssert (ndAbs(ndAbs(obbAabbInfo[0][0]) - obbAabbInfo.m_absDir[0][0]) < ndFloat32 (1.0e-4f));
-	ndAssert (ndAbs(ndAbs(obbAabbInfo[1][1]) - obbAabbInfo.m_absDir[1][1]) < ndFloat32 (1.0e-4f));
-	ndAssert (ndAbs(ndAbs(obbAabbInfo[2][2]) - obbAabbInfo.m_absDir[2][2]) < ndFloat32 (1.0e-4f));
-
-	ndAssert (ndAbs(ndAbs(obbAabbInfo[0][1]) - obbAabbInfo.m_absDir[1][0]) < ndFloat32 (1.0e-4f));
-	ndAssert (ndAbs(ndAbs(obbAabbInfo[0][2]) - obbAabbInfo.m_absDir[2][0]) < ndFloat32 (1.0e-4f));
-	ndAssert (ndAbs(ndAbs(obbAabbInfo[1][2]) - obbAabbInfo.m_absDir[2][1]) < ndFloat32 (1.0e-4f));
-
-	if (m_aabb) 
-	{
-		ndFixSizeArray<ndFloat32, D_POLYSOUP_STACK_DEPTH> distance;
-		ndFixSizeArray<const ndNode*, D_POLYSOUP_STACK_DEPTH> stackPool;
-		const ndVector* const vertexArray = m_localVertex;
-
-		ndAssert (boxDistanceTravel.m_w == ndFloat32 (0.0f));
-		if (boxDistanceTravel.DotProduct(boxDistanceTravel).GetScalar() < ndFloat32 (1.0e-8f)) 
-		{
-			stackPool.PushBack(m_aabb);
-			distance.PushBack(m_aabb->BoxPenetration(obbAabbInfo, vertexArray));
-			if (distance[0] <= ndFloat32(0.0f)) 
-			{
-				obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -distance[0]);
-			}
-			while (stackPool.GetCount())
-			{
-				ndFloat32 dist = distance.Pop();
-				const ndNode* const me = stackPool.Pop();
-				if (dist > ndFloat32 (0.0f)) 
-				{
-					if (me->m_leftInfo.IsLeaf())
-					{
-						ndInt32 index = ndInt32 (me->m_leftInfo.GetIndex());
-						ndInt32 vCount = ndInt32 (me->m_leftInfo.GetCount());
-						if (vCount > 0) 
-						{
-							const ndInt32* const indices = &m_indices[index];
-							ndInt32 normalIndex = indices[vCount + 1];
-							const ndVector& faceNormal = vertexArray[normalIndex];
-							ndFloat32 dist1 = obbAabbInfo.PolygonBoxDistance (faceNormal, vCount, indices, vertexArray);
-							if (dist1 > ndFloat32 (0.0f)) 
-							{
-								obbAabbInfo.m_separationDistance = ndFloat32(0.0f);
-								ndAssert (vCount >= 3);
-								if (callback(context, vertexArray, indices, vCount, dist1) == m_stopSearch) 
-								{
-									return;
-								}
-							} 
-							else 
-							{
-								obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
-							}
-						}
-					} 
-					else 
-					{
-						const ndNode* const node = me->m_leftInfo.GetNode(m_aabb);
-						ndFloat32 dist1 = node->BoxPenetration(obbAabbInfo, vertexArray);
-						if (dist1 > ndFloat32 (0.0f)) 
-						{
-							ndInt32 j = stackPool.GetCount();
-							stackPool.PushBack(nullptr);
-							distance.PushBack(ndFloat32 (0.0f));
-							for ( ; j && (dist1 > distance[j - 1]); j --) 
-							{
-								stackPool[j] = stackPool[j - 1];
-								distance[j] = distance[j - 1];
-							}
-							stackPool[j] = node;
-							distance[j] = dist1;
-						} 
-						else 
-						{
-							obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
-						}
-					}
-
-					if (me->m_rightInfo.IsLeaf())
-					{
-						ndInt32 index = ndInt32 (me->m_rightInfo.GetIndex());
-						ndInt32 vCount = ndInt32 (me->m_rightInfo.GetCount());
-						if (vCount > 0) 
-						{
-							const ndInt32* const indices = &m_indices[index];
-							ndInt32 normalIndex = indices[vCount + 1];
-							ndVector faceNormal (&vertexArray[normalIndex].m_x);
-							ndFloat32 dist1 = obbAabbInfo.PolygonBoxDistance (faceNormal, vCount, indices, vertexArray);
-							if (dist1 > ndFloat32 (0.0f)) 
-							{
-								ndAssert (vCount >= 3);
-								obbAabbInfo.m_separationDistance = ndFloat32(0.0f);
-								if (callback(context, vertexArray, indices, vCount, dist1) == m_stopSearch) 
-								{
-									return;
-								}
-							} 
-							else 
-							{
-								obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
-							}
-						}
-					} 
-					else 
-					{
-						const ndNode* const node = me->m_rightInfo.GetNode(m_aabb);
-						ndFloat32 dist1 = node->BoxPenetration(obbAabbInfo, vertexArray);
-						if (dist1 > ndFloat32 (0.0f)) 
-						{
-							ndInt32 j = stackPool.GetCount();
-							stackPool.PushBack(nullptr);
-							distance.PushBack(ndFloat32(0.0f));
-							for ( ; j && (dist1 > distance[j - 1]); j --) 
-							{
-								stackPool[j] = stackPool[j - 1];
-								distance[j] = distance[j - 1];
-							}
-							stackPool[j] = node;
-							distance[j] = dist1;
-						} 
-						else 
-						{
-							obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
-						}
-					}
-				}
-			}
-		} 
-		else 
-		{
-			ndFastRay ray (ndVector::m_zero, boxDistanceTravel);
-			ndFastRay obbRay (ndVector::m_zero, obbAabbInfo.UnrotateVector(boxDistanceTravel));
-			stackPool.PushBack(m_aabb);
-			distance.PushBack(m_aabb->BoxIntersect(ray, obbRay, obbAabbInfo, vertexArray));
-		
-			while (stackPool.GetCount())
-			{
-				const ndFloat32 dist = distance.Pop();
-				const ndNode* const me = stackPool.Pop();
-				if (dist < ndFloat32 (1.0f)) 
-				{
-					if (me->m_leftInfo.IsLeaf())
-					{
-						ndInt32 index = ndInt32 (me->m_leftInfo.GetIndex());
-						ndInt32 vCount = ndInt32 (me->m_leftInfo.GetCount());
-						if (vCount > 0) 
-						{
-							const ndInt32* const indices = &m_indices[index];
-							ndInt32 normalIndex = indices[vCount + 1];
-							const ndVector& faceNormal = vertexArray[normalIndex];
-							ndFloat32 hitDistance = obbAabbInfo.PolygonBoxRayDistance (faceNormal, vCount, indices, vertexArray, ray);
-							if (hitDistance < ndFloat32 (1.0f)) 
-							{
-								ndAssert (vCount >= 3);
-								if (callback(context, vertexArray, indices, vCount, hitDistance) == m_stopSearch) 
-								{
-									return;
-								}
-							}
-						}
-					} 
-					else 
-					{
-						const ndNode* const node = me->m_leftInfo.GetNode(m_aabb);
-						ndFloat32 dist1 = node->BoxIntersect (ray, obbRay, obbAabbInfo, vertexArray);
-						if (dist1 < ndFloat32 (1.0f)) 
-						{
-							ndInt32 j = stackPool.GetCount();
-							stackPool.PushBack(node);
-							distance.PushBack(dist1);
-							for ( ; j && (dist1 > distance[j - 1]); j --) 
-							{
-								stackPool[j] = stackPool[j - 1];
-								distance[j] = distance[j - 1];
-							}
-							stackPool[j] = node;
-							distance[j] = dist1;
-						}
-					}
-
-					if (me->m_rightInfo.IsLeaf())
-					{
-						ndInt32 index = ndInt32 (me->m_rightInfo.GetIndex());
-						ndInt32 vCount = ndInt32 (me->m_rightInfo.GetCount());
-						if (vCount > 0) 
-						{
-							const ndInt32* const indices = &m_indices[index];
-							ndInt32 normalIndex = indices[vCount + 1];
-							const ndVector faceNormal = vertexArray[normalIndex];
-							ndFloat32 hitDistance = obbAabbInfo.PolygonBoxRayDistance (faceNormal, vCount, indices, vertexArray, ray);
-							if (hitDistance < ndFloat32 (1.0f)) 
-							{
-								ndAssert (vCount >= 3);
-								if (callback(context, vertexArray, indices, vCount, hitDistance) == m_stopSearch) {
-									return;
-								}
-							}
-						}
-					} 
-					else 
-					{
-						const ndNode* const node = me->m_rightInfo.GetNode(m_aabb);
-						ndFloat32 dist1 = node->BoxIntersect (ray, obbRay, obbAabbInfo, vertexArray);
-						if (dist1 < ndFloat32 (1.0f)) 
-						{
-							ndInt32 j = stackPool.GetCount();
-							stackPool.PushBack(node);
-							distance.PushBack(dist1);
-							for ( ; j && (dist1 > distance[j - 1]); j --) 
-							{
-								stackPool[j] = stackPool[j - 1];
-								distance[j] = distance[j - 1];
-							}
-							stackPool[j] = node;
-							distance[j] = dist1;
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
 void ndAabbPolygonSoup::ForThisSector(const ndAabbPolygonSoup::ndNode* const node, const ndFastAabb& obbAabbInfo, const ndVector& boxDistanceTravel, ndFloat32, ndAaabbIntersectCallback callback, void* const context) const
 {
 	ndAssert(ndAbs(ndAbs(obbAabbInfo[0][0]) - obbAabbInfo.m_absDir[0][0]) < ndFloat32(1.0e-4f));
@@ -1548,8 +1324,6 @@ ndAabbPolygonSoup::ndNodeBuilder* ndAabbPolygonSoup::BuildBottomUp(ndNodeBuilder
 	class ndBottomUpCell
 	{
 		public:
-		//ndBottomUpCell(){}
-
 		ndBottomUpCell(ndInt32 x, ndInt32 y, ndInt32 z, ndNodeBuilder* const node)
 			:m_x(x)
 			,m_y(y)
@@ -2097,4 +1871,301 @@ ndAabbPolygonSoup::ndNodeBuilder* ndAabbPolygonSoup::BuildBottomUp(ndNodeBuilder
 
 	ndNodeBuilder* const root = *leafNodes;
 	return root;
+}
+
+void ndAabbPolygonSoup::ForAllSectors(const ndFastAabb& obbAabbInfo, const ndVector& boxDistanceTravel, ndFloat32, ndAaabbIntersectCallback callback, void* const context) const
+{
+	ndAssert(ndAbs(ndAbs(obbAabbInfo[0][0]) - obbAabbInfo.m_absDir[0][0]) < ndFloat32(1.0e-4f));
+	ndAssert(ndAbs(ndAbs(obbAabbInfo[1][1]) - obbAabbInfo.m_absDir[1][1]) < ndFloat32(1.0e-4f));
+	ndAssert(ndAbs(ndAbs(obbAabbInfo[2][2]) - obbAabbInfo.m_absDir[2][2]) < ndFloat32(1.0e-4f));
+
+	ndAssert(ndAbs(ndAbs(obbAabbInfo[0][1]) - obbAabbInfo.m_absDir[1][0]) < ndFloat32(1.0e-4f));
+	ndAssert(ndAbs(ndAbs(obbAabbInfo[0][2]) - obbAabbInfo.m_absDir[2][0]) < ndFloat32(1.0e-4f));
+	ndAssert(ndAbs(ndAbs(obbAabbInfo[1][2]) - obbAabbInfo.m_absDir[2][1]) < ndFloat32(1.0e-4f));
+
+	if (m_aabb)
+	{
+		ndFixSizeArray<ndFloat32, D_POLYSOUP_STACK_DEPTH> distance;
+		ndFixSizeArray<const ndNode*, D_POLYSOUP_STACK_DEPTH> stackPool;
+		const ndVector* const vertexArray = m_localVertex;
+
+		ndAssert(boxDistanceTravel.m_w == ndFloat32(0.0f));
+		if (boxDistanceTravel.DotProduct(boxDistanceTravel).GetScalar() < ndFloat32(1.0e-8f))
+		{
+			stackPool.PushBack(m_aabb);
+			distance.PushBack(m_aabb->BoxPenetration(obbAabbInfo, vertexArray));
+			if (distance[0] <= ndFloat32(0.0f))
+			{
+				obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -distance[0]);
+			}
+			while (stackPool.GetCount())
+			{
+				ndFloat32 dist = distance.Pop();
+				const ndNode* const me = stackPool.Pop();
+				if (dist > ndFloat32(0.0f))
+				{
+					if (me->m_leftInfo.IsLeaf())
+					{
+						ndInt32 index = ndInt32(me->m_leftInfo.GetIndex());
+						ndInt32 vCount = ndInt32(me->m_leftInfo.GetCount());
+						if (vCount > 0)
+						{
+							const ndInt32* const indices = &m_indices[index];
+							ndInt32 normalIndex = indices[vCount + 1];
+							const ndVector& faceNormal = vertexArray[normalIndex];
+							ndFloat32 dist1 = obbAabbInfo.PolygonBoxDistance(faceNormal, vCount, indices, vertexArray);
+							if (dist1 > ndFloat32(0.0f))
+							{
+								obbAabbInfo.m_separationDistance = ndFloat32(0.0f);
+								ndAssert(vCount >= 3);
+								if (callback(context, vertexArray, indices, vCount, dist1) == m_stopSearch)
+								{
+									return;
+								}
+							}
+							else
+							{
+								obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
+							}
+						}
+					}
+					else
+					{
+						const ndNode* const node = me->m_leftInfo.GetNode(m_aabb);
+						ndFloat32 dist1 = node->BoxPenetration(obbAabbInfo, vertexArray);
+						if (dist1 > ndFloat32(0.0f))
+						{
+							ndInt32 j = stackPool.GetCount();
+							stackPool.PushBack(nullptr);
+							distance.PushBack(ndFloat32(0.0f));
+							for (; j && (dist1 > distance[j - 1]); j--)
+							{
+								stackPool[j] = stackPool[j - 1];
+								distance[j] = distance[j - 1];
+							}
+							stackPool[j] = node;
+							distance[j] = dist1;
+						}
+						else
+						{
+							obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
+						}
+					}
+
+					if (me->m_rightInfo.IsLeaf())
+					{
+						ndInt32 index = ndInt32(me->m_rightInfo.GetIndex());
+						ndInt32 vCount = ndInt32(me->m_rightInfo.GetCount());
+						if (vCount > 0)
+						{
+							const ndInt32* const indices = &m_indices[index];
+							ndInt32 normalIndex = indices[vCount + 1];
+							ndVector faceNormal(&vertexArray[normalIndex].m_x);
+							ndFloat32 dist1 = obbAabbInfo.PolygonBoxDistance(faceNormal, vCount, indices, vertexArray);
+							if (dist1 > ndFloat32(0.0f))
+							{
+								ndAssert(vCount >= 3);
+								obbAabbInfo.m_separationDistance = ndFloat32(0.0f);
+								if (callback(context, vertexArray, indices, vCount, dist1) == m_stopSearch)
+								{
+									return;
+								}
+							}
+							else
+							{
+								obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
+							}
+						}
+					}
+					else
+					{
+						const ndNode* const node = me->m_rightInfo.GetNode(m_aabb);
+						ndFloat32 dist1 = node->BoxPenetration(obbAabbInfo, vertexArray);
+						if (dist1 > ndFloat32(0.0f))
+						{
+							ndInt32 j = stackPool.GetCount();
+							stackPool.PushBack(nullptr);
+							distance.PushBack(ndFloat32(0.0f));
+							for (; j && (dist1 > distance[j - 1]); j--)
+							{
+								stackPool[j] = stackPool[j - 1];
+								distance[j] = distance[j - 1];
+							}
+							stackPool[j] = node;
+							distance[j] = dist1;
+						}
+						else
+						{
+							obbAabbInfo.m_separationDistance = ndMin(obbAabbInfo.m_separationDistance[0], -dist1);
+						}
+					}
+				}
+			}
+		}
+		else
+		{
+			ndFastRay ray(ndVector::m_zero, boxDistanceTravel);
+			ndFastRay obbRay(ndVector::m_zero, obbAabbInfo.UnrotateVector(boxDistanceTravel));
+			stackPool.PushBack(m_aabb);
+			distance.PushBack(m_aabb->BoxIntersect(ray, obbRay, obbAabbInfo, vertexArray));
+
+			while (stackPool.GetCount())
+			{
+				const ndFloat32 dist = distance.Pop();
+				const ndNode* const me = stackPool.Pop();
+				if (dist < ndFloat32(1.0f))
+				{
+					if (me->m_leftInfo.IsLeaf())
+					{
+						ndInt32 index = ndInt32(me->m_leftInfo.GetIndex());
+						ndInt32 vCount = ndInt32(me->m_leftInfo.GetCount());
+						if (vCount > 0)
+						{
+							const ndInt32* const indices = &m_indices[index];
+							ndInt32 normalIndex = indices[vCount + 1];
+							const ndVector& faceNormal = vertexArray[normalIndex];
+							ndFloat32 hitDistance = obbAabbInfo.PolygonBoxRayDistance(faceNormal, vCount, indices, vertexArray, ray);
+							if (hitDistance < ndFloat32(1.0f))
+							{
+								ndAssert(vCount >= 3);
+								if (callback(context, vertexArray, indices, vCount, hitDistance) == m_stopSearch)
+								{
+									return;
+								}
+							}
+						}
+					}
+					else
+					{
+						const ndNode* const node = me->m_leftInfo.GetNode(m_aabb);
+						ndFloat32 dist1 = node->BoxIntersect(ray, obbRay, obbAabbInfo, vertexArray);
+						if (dist1 < ndFloat32(1.0f))
+						{
+							ndInt32 j = stackPool.GetCount();
+							stackPool.PushBack(node);
+							distance.PushBack(dist1);
+							for (; j && (dist1 > distance[j - 1]); j--)
+							{
+								stackPool[j] = stackPool[j - 1];
+								distance[j] = distance[j - 1];
+							}
+							stackPool[j] = node;
+							distance[j] = dist1;
+						}
+					}
+
+					if (me->m_rightInfo.IsLeaf())
+					{
+						ndInt32 index = ndInt32(me->m_rightInfo.GetIndex());
+						ndInt32 vCount = ndInt32(me->m_rightInfo.GetCount());
+						if (vCount > 0)
+						{
+							const ndInt32* const indices = &m_indices[index];
+							ndInt32 normalIndex = indices[vCount + 1];
+							const ndVector faceNormal = vertexArray[normalIndex];
+							ndFloat32 hitDistance = obbAabbInfo.PolygonBoxRayDistance(faceNormal, vCount, indices, vertexArray, ray);
+							if (hitDistance < ndFloat32(1.0f))
+							{
+								ndAssert(vCount >= 3);
+								if (callback(context, vertexArray, indices, vCount, hitDistance) == m_stopSearch) {
+									return;
+								}
+							}
+						}
+					}
+					else
+					{
+						const ndNode* const node = me->m_rightInfo.GetNode(m_aabb);
+						ndFloat32 dist1 = node->BoxIntersect(ray, obbRay, obbAabbInfo, vertexArray);
+						if (dist1 < ndFloat32(1.0f))
+						{
+							ndInt32 j = stackPool.GetCount();
+							stackPool.PushBack(node);
+							distance.PushBack(dist1);
+							for (; j && (dist1 > distance[j - 1]); j--)
+							{
+								stackPool[j] = stackPool[j - 1];
+								distance[j] = distance[j - 1];
+							}
+							stackPool[j] = node;
+							distance[j] = dist1;
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void ndAabbPolygonSoup::ApplyScale(ndFloat32 scale)
+{
+	if (!m_aabb)
+	{
+		return;
+	}
+
+	ndFixSizeArray<ndNode*, D_POLYSOUP_STACK_DEPTH> stackPool;
+	ndVector* const vertexArray = m_localVertex;
+	stackPool.PushBack(m_aabb);
+
+	ndArray<ndInt8> mask;
+	for (ndInt32 i = 0; i < m_indexCount; ++i)
+	{
+		mask.PushBack(0);
+	}
+
+	const ndVector resize(scale);
+	while (stackPool.GetCount())
+	{
+		ndNode* const me = stackPool.Pop();
+
+		vertexArray[me->m_indexBox0] = vertexArray[me->m_indexBox0] * resize;
+		vertexArray[me->m_indexBox1] = vertexArray[me->m_indexBox1] * resize;
+		
+		if (me->m_leftInfo.IsLeaf())
+		{
+			ndInt32 indexStart = ndInt32(me->m_leftInfo.GetIndex());
+			ndInt32 vCount = ndInt32(me->m_leftInfo.GetCount());
+			if (vCount > 0)
+			{
+				for (ndInt32 i = 0; i < vCount; i++)
+				{
+					ndInt32 index = m_indices[indexStart + i];
+					if (!mask[index])
+					{
+						mask[index] = 1;
+						vertexArray[index] = vertexArray[index] * resize;
+					}
+				}
+			}
+		}
+		else
+		{
+			ndNode* const node = me->m_leftInfo.GetNode(m_aabb);
+			stackPool.PushBack (node);
+		}
+
+		if (me->m_rightInfo.IsLeaf())
+		{
+			ndInt32 indexStart = ndInt32(me->m_rightInfo.GetIndex());
+			ndInt32 vCount = ndInt32(me->m_rightInfo.GetCount());
+			if (vCount > 0)
+			{
+				for (ndInt32 i = 0; i < vCount; i++)
+				{
+					ndInt32 index = m_indices[indexStart + i];
+					if (!mask[index])
+					{
+						mask[index] = 1;
+						vertexArray[index] = vertexArray[index] * resize;
+					}
+				}
+			}
+		}
+		else
+		{
+			ndNode* const node = me->m_rightInfo.GetNode(m_aabb);
+			stackPool.PushBack(node);
+		}
+	}
 }
