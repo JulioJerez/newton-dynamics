@@ -45,18 +45,21 @@ void ndResizeMesh::ApplyScale() const
 			dynBody->m_localCentreOfMass = scaleMatrix.RotateVector(dynBody->m_localCentreOfMass);
 
 			// scale the diagonal inertia matrix (assume of box pinciapl axis)
-			ndVector invInertia(dynBody->m_invMass);
-			ndVector inertia(invInertia.Reciproc());
-			ndVector unitInertia2(inertia.Scale(ndFloat32(1.0f) / inertia.m_w));
-			ndVector unitInertia(unitInertia2.Sqrt());
-			ndVector scaledInertia(scaleMatrix.RotateVector(unitInertia));
-			scaledInertia = scaledInertia * scaledInertia;
-			scaledInertia = scaledInertia.Scale(inertia.m_w);
-			scaledInertia.m_w = inertia.m_w;
-			ndVector scaleInvInertia(scaledInertia.Reciproc());
-			dynBody->m_invMass = scaleInvInertia;
+			if (dynBody->m_invMass.m_w > ndFloat32(0.0f))
+			{
+				ndVector invInertia(dynBody->m_invMass);
+				ndVector inertia(invInertia.Reciproc());
+				ndVector unitInertia2(inertia.Scale(ndFloat32(1.0f) / inertia.m_w));
+				ndVector unitInertia(unitInertia2.Sqrt());
+				ndVector scaledInertia(scaleMatrix.RotateVector(unitInertia));
+				scaledInertia = scaledInertia * scaledInertia;
+				scaledInertia = scaledInertia.Scale(inertia.m_w);
+				scaledInertia.m_w = inertia.m_w;
+				ndVector scaleInvInertia(scaledInertia.Reciproc());
+				dynBody->m_invMass = scaleInvInertia;
+			}
 
-			// scale collsion shape;
+			// scale collision shape;
 			dynBody->m_shapeInstance.ApplyScale(scaleMatrix);
 		}
 		ndSharedPtr<ndMeshJoint>& joint(node->GetJoint());
