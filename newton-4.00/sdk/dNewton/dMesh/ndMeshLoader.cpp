@@ -162,7 +162,19 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 		const char* const nodePrimitiveType = xmlNodePrimitiveType ? xmlGetNameAttribute(xmlNodePrimitiveType, "primitive") : "polygonalMesh";
 		if (!strcmp(nodePrimitiveType, "cube"))
 		{
-			ndAssert(0);
+			ndMesh::ndPrimitveTypeParameters parameters;
+			ndTriplexReal size(xmlGetTriplexRealAttribute(xmlNodePrimitiveType, "size_xyz"));
+
+			parameters.m_box.m_x = size.m_x;
+			parameters.m_box.m_y = size.m_y;
+			parameters.m_box.m_z = size.m_z;
+			ndShapeInstance box (ndSharedPtr<ndShape>(new ndShapeBox(parameters.m_box.m_x, parameters.m_box.m_y, parameters.m_box.m_z)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
+			//geometry->UniformBoxMapping(0, ndGetIdentityMatrix());
+
+			mesh->SetGeometry(geometry);
+			mesh->SetPrimitiveTypeParameters(parameters);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_cube);
 		}
 		else if (!strcmp(nodePrimitiveType, "polygonalMesh"))
 		{
