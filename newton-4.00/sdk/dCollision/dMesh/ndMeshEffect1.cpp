@@ -3148,6 +3148,7 @@ ndMeshEffect::ndMeshEffect(const ndShapeInstance& shapeInstance)
 		BuildFromIndexList(&vertexFormat);
 		RepairTJoints();
 		CalculateNormals(ndFloat64(45.0f) * ndFloat64(ndDegreeToRad));
+		UniformBoxMapping(0, ndGetIdentityMatrix());
 	}
 }
 
