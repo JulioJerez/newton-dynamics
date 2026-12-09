@@ -16,27 +16,171 @@ using namespace lightusd;
 class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 {
 	public:
-	ParcelContext()
-		:ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>()
-		,m_mesh(nullptr)
+	class CollidinPairKey
 	{
+		public:
+		CollidinPairKey()
+		{
+		}
+
+		CollidinPairKey(const ndMesh* const nodeA, const ndMesh* const nodeB)
+		{
+			m_nodeA = nodeA->GetName() > nodeB->GetName() ? nodeA : nodeB;
+			m_nodeB = m_nodeA == nodeA ? nodeB : nodeA;
+		}
+
+		bool operator> (const CollidinPairKey& key) const
+		{
+			if (m_nodeA->GetName() > key.m_nodeA->GetName())
+			{
+				return true;
+			}
+			else if (m_nodeA->GetName() < key.m_nodeA->GetName())
+			{
+				return false;
+			}
+			else
+			{
+				if (m_nodeB->GetName() > key.m_nodeB->GetName())
+				{
+					return true;
+				}
+				else if (m_nodeB->GetName() < key.m_nodeB->GetName())
+				{
+					return false;
+				}
+			}
+			return false;
+		}
+
+		bool operator< (const CollidinPairKey& key) const
+		{
+			return key > *this;
+		}
+
+		const ndMesh* m_nodeA;
+		const ndMesh* m_nodeB;
+	};
+
+	ParcelContext(Stage& stage)
+		:ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>()
+		,m_cordinateRotation(ndGetIdentityMatrix())
+		,m_stage(&stage)
+		,m_worldRootNode("")
+		,m_mesh(nullptr)
+		,m_collisionFilter()
+		,m_metersPerUnit(ndFloat32(1.0f))
+		,m_kilogramPerUnit(ndFloat32(1.0f))
+	{
+		ReadConfiParameters();
+		stage.Traverse(this, ProcessHierarchy);
+		BuildComplementCollidingPairs();
+		stage.Traverse(this, ProcessCloseLoops);
+		SaveCollidingPairs();
 	}
 
+	bool ProcessHierarchy(const UsdPrim& prim);
+	bool ProcessCloseLoops(const UsdPrim& prim);
+
+	void ReadConfiParameters()
+	{
+		// get the root Layer's LayerMetas struct:
+		const LayerMeta& metas = m_stage->GetRootLayer()->meta();
+
+		m_worldRootNode = metas.defaultPrim.c_str();
+		m_metersPerUnit = ndFloat32(metas.metersPerUnit);
+		m_kilogramPerUnit = ndFloat32(metas.kilogramsPerUnit);
+		ndString upaxis(metas.upAxis.c_str());
+		upaxis.ToLower();
+		if (upaxis == "z")
+		{
+			m_cordinateRotation = ndPitchMatrix(ndFloat32(90.0f) * ndDegreeToRad);
+		}
+		else if (upaxis == "y")
+		{
+			ndAssert(0);
+		}
+		else
+		{
+			ndAssert(0);
+		}
+	}
+
+	static bool ProcessHierarchy(void* context, const UsdPrim& prim)
+	{
+		ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
+		return filter.ProcessHierarchy(prim);
+	}
+
+	static bool ProcessCloseLoops(void* context, const UsdPrim& prim)
+	{
+		ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
+		return filter.ProcessCloseLoops(prim);
+	}
+
+	void BuildComplementCollidingPairs()
+	{
+		ndArray<ndMesh*> bodies;
+		auto GetBodies = [&](ndMesh* const node)
+		{
+			if (node->GetRigidBody())
+			{
+				bodies.PushBack(node);
+			}
+		};
+		if (m_mesh)
+		{
+			m_mesh->NodeIterator(GetBodies);
+		}
+
+		for (ndInt32 i = 0; i < bodies.GetCount(); ++i)
+		{
+			for (ndInt32 j = i + 1; j < bodies.GetCount(); ++j)
+			{
+				// for now just register a colliding pair
+				CollidinPairKey pairKey(bodies[i], bodies[j]);
+				m_collisionFilter.Insert(0, pairKey);
+			}
+		}
+	}
+
+	void SaveCollidingPairs()
+	{
+		ndCollidingPairs* const collidingPairs = m_mesh->GetCollingPairs();
+
+		while (m_collisionFilter.GetCount())
+		{
+			ndTree<ndInt32, CollidinPairKey>::ndNode* const node = m_collisionFilter.GetRoot();
+			const CollidinPairKey& key = node->GetKey();
+			ndSharedPtr<ndMeshCollidingPair> pair(new ndMeshCollidingPair(key.m_nodeA, key.m_nodeB));
+			collidingPairs->m_collidingPairs.Append(pair);
+			m_collisionFilter.Remove(node);
+		}
+	}
+
+	ndMatrix m_cordinateRotation;
+	const Stage* m_stage;
+	ndString m_worldRootNode;
 	ndSharedPtr<ndMesh> m_mesh;
+	ndTree<ndInt32, CollidinPairKey> m_collisionFilter;
+	ndFloat32 m_metersPerUnit;
+	ndFloat32 m_kilogramPerUnit;
 };
 
 // nodes handle by the loader
 // 
 // Xform
 // Mesh
-// Sphere
 // Cube
 // Cone
-// Cylinder
+// Sphere
 // Capsule
+// Cylinder
 
+// PhysicsMassAPI
 // PhysicsRigidBodyAPI
 // PhysicsCollisionAPI
+// PhysicsFilteredPairsAPI
 
 
 // node not handle at thsi time
@@ -127,8 +271,6 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // PhysicsFixedJoint | concrete | done | |
 // PhysicsMaterialAPI | API(single) | done | |
 // PhysicsMeshCollisionAPI | API(single) | done | |
-// PhysicsMassAPI | API(single) | done | Struct + enum registered |
-// PhysicsFilteredPairsAPI | API(single) | done | Struct + enum registered |
 // PhysicsArticulationRootAPI | API(single) | done | Marker schema, struct + enum registered |
 // PhysicsDriveAPI | API(multi) | done | |
 // PhysicsLimitAPI | API(multi) | done | |
@@ -155,7 +297,61 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // ParticleField3DGaussianSplat | concrete | rendered | Next Vulkan / RT Gaussian carrier plus 26.08 fallbacks and validation |
 
 
-bool TraverseNode(void* context, const UsdPrim& prim)
+int main(int argc, char** argv)
+{
+	if (argc < 2)
+	{
+		printf("usage usdToMesh [usd_src_file]\n");
+		return 1;
+	}
+
+	const ndString src(argv[1]);
+	ndString ndExt(src.GetExtension());
+	ndExt.ToLower();
+	if (ndExt.Find("usd") != 0)
+	{
+		printf("error: input file invalid extension: %s\n", argv[1]);
+		return 1;
+	}
+
+	Stage stage;
+	std::string err;
+	std::string warn;
+	LoadUSDOptions load_opts;
+	const std::string filename(src.GetStr());
+	bool ok = LoadUSD(filename, &stage, load_opts, &warn, &err);
+	if (!ok)
+	{
+		printf("failed to import file %s\n", src.GetStr());
+		if (err.size())
+		{
+			printf("error: %s\n", err.c_str());
+		}
+		if (warn.size())
+		{
+			printf("warning %s\n", warn.c_str());
+		}
+		return 1;
+	}
+	if (warn.size())
+	{
+		printf("warning %s\n", warn.c_str());
+	}
+
+	ParcelContext filter(stage);
+
+	// test saving the mesh 
+	if (*filter.m_mesh)
+	{
+		ndString path(src.GetPath() + src.GetName() + ".nd");
+		ndMeshLoader loader(filter.m_mesh);
+		loader.SaveMesh(path);
+	}
+
+	return 0;
+}
+
+bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 {
 	const PrimSpec* const spec = prim.GetPrimSpec();
 	ndAssert(spec);
@@ -174,16 +370,14 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 
 	if (test)
 	{
-		ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
-
-		const ParcelContext::ndNode* node = filter.Find(spec);
+		const ParcelContext::ndNode* node = Find(spec);
 		if (!node)
 		{
 			ndSharedPtr<ndMesh> childNode(new ndMesh());
-			node = filter.Insert(childNode, spec);
-			if (!filter.m_mesh)
+			node = Insert(childNode, spec);
+			if (!m_mesh)
 			{
-				filter.m_mesh = childNode;
+				m_mesh = childNode;
 			}
 		}
 
@@ -191,7 +385,7 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 		const PrimSpec* const parentSpec = parent.GetPrimSpec();
 		if (parentSpec)
 		{
-			const ParcelContext::ndNode* const parentNode = filter.Find(parentSpec);
+			const ParcelContext::ndNode* const parentNode = Find(parentSpec);
 			ndAssert(parentNode);
 			parentNode->GetInfo()->AddChild(node->GetInfo());
 		}
@@ -212,6 +406,7 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 				if (!strcmp(keyword, "PhysicsMassAPI") ||
 					!strcmp(keyword, "PhysicsCollisionAPI") ||
 					!strcmp(keyword, "PhysicsRigidBodyAPI") ||
+					!strcmp(keyword, "PhysicsFilteredPairsAPI") ||
 					!strcmp(keyword, "PhysicsMeshCollisionAPI"))
 				{
 					// this node has physcis attributes, make a default rigid body
@@ -387,6 +582,7 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 			if (dynamicBody)
 			{
 				ndMeshCollisionShapeBox* const shapePtr = new ndMeshCollisionShapeBox();
+				// debug this later
 				shapePtr->m_x = 0.5f * scale.m_x;
 				shapePtr->m_y = 0.5f * scale.m_y;
 				shapePtr->m_z = 0.5f * scale.m_z;
@@ -394,7 +590,7 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 				dynamicBody->m_shapeInstance.m_shape = shape;
 			}
 		}
-		if (!strcmp(keyword, "sphere"))
+		else if (!strcmp(keyword, "sphere"))
 		{
 			primitiveParamerers.m_sphere.m_radius = scale.m_x;
 			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_sphere);
@@ -403,6 +599,7 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 			if (dynamicBody)
 			{
 				ndMeshCollisionShapeSphere* const shapePtr = new ndMeshCollisionShapeSphere();
+				// debug this later
 				shapePtr->m_radius = 0.5f * scale.m_x;
 				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
 				dynamicBody->m_shapeInstance.m_shape = shape;
@@ -511,59 +708,103 @@ bool TraverseNode(void* context, const UsdPrim& prim)
 	return true;
 }
 
-int main(int argc, char** argv)
+bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 {
-	if (argc < 2)
-	{
-		printf("usage usdToMesh [usd_src_file]\n");
-		return 1;
-	}
+	const PrimSpec* const spec = prim.GetPrimSpec();
 
-	const ndString src(argv[1]);
-	ndString ndExt (src.GetExtension());
-	ndExt.ToLower();
-	if (ndExt.Find("usd") != 0)
-	{
-		printf("error: input file invalid extension: %s\n", argv[1]);
-		return 1;
-	}
+	ndString nameType(spec->type_name().c_str());
+	nameType.ToLower();
 
-	Stage stage;
-	std::string err;
-	std::string warn;
-	LoadUSDOptions load_opts;
-	const std::string filename(src.GetStr());
-	bool ok = LoadUSD(filename, &stage, load_opts, &warn, &err);
-	if (!ok)
+	const char* const keyword = nameType.GetStr();
+	bool test = !strcmp(keyword, "physicscollisiongroup") ? true : false;
+
+	ndSharedPtr<ndMesh> rootMesh(m_mesh);
+	if (test)
 	{
-		printf("failed to import file %s\n", src.GetStr());
-		if (err.size())
+		std::vector<std::string> relationsShipNames(spec->relationship_names());
+		for (ndInt32 k = 0; k < relationsShipNames.size(); ++k)
 		{
-			printf("error: %s\n", err.c_str());
+			ndString relName(relationsShipNames[k].c_str());
+			relName.ToLower();
+			if (relName == "physics:filteredgroups")
+			{
+				// steps
+				// for each group in otherPrim listed
+				//     for each node in prepend rel collection:colliders:includes
+				//         for each node = othetPime rel collection:colliders:includes
+				//            made a pair        
+
+				const std::vector<Path>* const selfIncludes = spec->relationship("collection:colliders:includes");
+				const std::vector<Path>* const filteredGroups = spec->relationship(relationsShipNames[k]);
+				if (selfIncludes && filteredGroups)
+				{
+					for (size_t g = 0; g < filteredGroups->size(); ++g)
+					{
+						const UsdPrim otherPrim = m_stage->GetPrimAtPath((*filteredGroups)[g]);
+						const PrimSpec* const otherSpec = otherPrim.GetPrimSpec();
+						const std::vector<Path>* const otherIncludes = otherSpec ? otherSpec->relationship("collection:colliders:includes") : nullptr;
+						if (otherIncludes)
+						{
+							for (size_t i = 0; i < selfIncludes->size(); ++i)
+							{
+								ndString pathName0((*selfIncludes)[i].c_str());
+								ndString name0(pathName0.SubString(pathName0.FindReverse("/") + 1));
+								const ndMesh* const node0 = rootMesh->FindByName(name0);
+
+								for (size_t j = 0; j < otherIncludes->size(); ++j)
+								{
+									ndString pathName1((*otherIncludes)[j].c_str());
+									ndString name1(pathName1.SubString(pathName1.FindReverse("/") + 1));
+									const ndMesh* const node1 = rootMesh->FindByName(name1);
+									if (node0 && node1 && (node0 != node1))
+									{
+										CollidinPairKey pairKey(node0, node1);
+										m_collisionFilter.Remove(pairKey);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			else if (relName == "collection:colliders:includes")
+			{ 
+				// ignore 
+			}
+			else
+			{
+				ndAssert(0);
+			}
 		}
-		if (warn.size())
-		{
-			printf("warning %s\n", warn.c_str());
-		}
-		return 1;
 	}
-	if (warn.size())
+	else if (Find(spec))
 	{
-		printf("warning %s\n", warn.c_str());
+		const ParcelContext::ndNode* const node = Find(spec);
+
+		ndSharedPtr<ndMesh> node1(node->GetInfo());
+		std::vector<std::string> relationsShipNames(spec->relationship_names());
+		for (ndInt32 i = 0; i < relationsShipNames.size(); ++i)
+		{
+			ndString relName(relationsShipNames[i].c_str());
+			relName.ToLower();
+			if (relName == "physics:filteredpairs")
+			{
+				const std::vector<Path>* const path = spec->relationship(relationsShipNames[i]);
+				for (ndInt32 j = 0; j < path->size(); ++j)
+				{
+					ndString pathName((*path)[j].c_str());
+					ndString name0(pathName.SubString(pathName.FindReverse("/") + 1));
+					ndMesh* const node0(rootMesh->FindByName(name0));
+					CollidinPairKey pairKey(node0, *node1);
+					m_collisionFilter.Remove(pairKey);
+				}
+			}
+			else
+			{
+				ndAssert(0);
+			}
+		}
 	}
 
-	ParcelContext filter;
-	stage.Traverse(&filter, TraverseNode);
-
-	// test saving the mesh 
-	if (*filter.m_mesh)
-	{ 
-		ndString path(src.GetPath() + src.GetName() + ".nd");
-		ndMeshLoader loader(filter.m_mesh);
-		loader.SaveMesh(path);
-	}
-
-	return 0;
+	return true;
 }
-
-
