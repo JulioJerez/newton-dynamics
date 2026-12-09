@@ -19,6 +19,7 @@ add_definitions(-D_CRT_SECURE_NO_WARNINGS)
 include_directories (lightUsdSdk/include)
 include_directories (lightUsdSdk/include/prim)
 include_directories (lightUsdSdk/include/stage)
+include_directories (lightUsdSdk/include/layer)
 include_directories (lightUsdSdk/include/schema)
 
 set (libraryPath "lightUsdSdk/lib")
