@@ -17,6 +17,7 @@
 #include "ndAssetEditor.h"
 #include "ndFileBrowser.h"
 #include "ndMenuRenderPass.h"
+#include "ndUsdImportExport.h"
 #include "ndEditorCameraFlyby.h"
 #include "ndHighResolutionTimer.h"
 #include "ndDebugDisplayRenderPass.h"
@@ -441,6 +442,22 @@ void ndAssetEditor::ShowMainMenuBar()
 					// for mesh runtine manipulation:
 					// -hidden 
 					if (loader.ImportFbx(path))
+					{
+						m_currentPath = path;
+						SetVisualScene(loader.m_mesh, loader.m_renderMesh);
+						m_undoRedo.Clear();
+					}
+				}
+			}
+
+			if (ImGui::MenuItem("Import usd", ""))
+			{
+				char fileName[2048];
+				if (ndGetImportUsdFileName(fileName, sizeof(fileName) - 1))
+				{
+					const ndString path(fileName);
+					ndUsdImportExport loader(*m_renderer);
+					if (loader.Import(path))
 					{
 						m_currentPath = path;
 						SetVisualScene(loader.m_mesh, loader.m_renderMesh);

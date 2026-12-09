@@ -130,7 +130,8 @@ if(UNIX)
 endif()
 
 if (MSVC)
-	install(DIRECTORY autodesk/ DESTINATION "${PROJECT_BINARY_DIR}/applications/${projectName}/$<CONFIG>")
+	install(DIRECTORY pixalUsd/ DESTINATION "${PROJECT_BINARY_DIR}/applications/${projectName}/$<CONFIG>")
+    install(DIRECTORY autodesk/ DESTINATION "${PROJECT_BINARY_DIR}/applications/${projectName}/$<CONFIG>")
 endif()
 
 set_target_properties(${projectName} PROPERTIES FOLDER "demos")

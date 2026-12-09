@@ -825,27 +825,38 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 		scaleMatrix[2][2] = scale[2];
 		parentMatrix = axis * scaleMatrix;
 
-		// calculate geomtry transform
-		ndMatrix newTransformGeo(node->GetGeometryMatrix() * parentMatrix);
-
-		ndVector scaleGeo;
-		ndMatrix axisGeo;
-		ndMatrix orthoMatrixGeo;
-		newTransformGeo.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
-		node->SetGeometryMatrix(orthoMatrixGeo);
-
-		ndMatrix scaleMatrixGeo(ndGetIdentityMatrix());
-		scaleMatrixGeo[0][0] = scaleGeo[0];
-		scaleMatrixGeo[1][1] = scaleGeo[1];
-		scaleMatrixGeo[2][2] = scaleGeo[2];
-		newTransformGeo = axisGeo * scaleMatrixGeo;
-
-		node->SetBoneTarget(newTransformGeo.TransformVector(node->GetBoneTarget()));
-
-		ndSharedPtr<ndMeshEffect> mesh (node->GetGeometry());
-		if (mesh)
+		if (node->GetRigidBody())
 		{
-			mesh->ApplyTransform(newTransformGeo);
+			node->GetRigidBody()->ApplyTransform(parentMatrix);
+		}
+
+		if (node->GetJoint())
+		{
+			ndAssert(0);
+		}
+
+		// calculate geometry transform
+		{
+			ndMatrix newTransformGeo(node->GetGeometryMatrix() * parentMatrix);
+
+			ndVector scaleGeo;
+			ndMatrix axisGeo;
+			ndMatrix orthoMatrixGeo;
+			newTransformGeo.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
+			node->SetGeometryMatrix(orthoMatrixGeo);
+
+			ndMatrix scaleMatrixGeo(ndGetIdentityMatrix());
+			scaleMatrixGeo[0][0] = scaleGeo[0];
+			scaleMatrixGeo[1][1] = scaleGeo[1];
+			scaleMatrixGeo[2][2] = scaleGeo[2];
+			newTransformGeo = axisGeo * scaleMatrixGeo;
+
+			node->SetBoneTarget(newTransformGeo.TransformVector(node->GetBoneTarget()));
+			ndSharedPtr<ndMeshEffect> mesh(node->GetGeometry());
+			if (mesh)
+			{
+				mesh->ApplyTransform(newTransformGeo);
+			}
 		}
 
 		switch (node->m_primitiveType)
@@ -996,8 +1007,8 @@ void ndMesh::ApplyPivotsRotation(const ndMatrix& rotation)
 	ndAssert(rotation.TestOrthogonal());
 	const ndMatrix invRotation(rotation.OrthoInverse());
 
+	ndAssert(0);
 	auto PivotRotation = [&rotation, &invRotation](ndMesh* const node)
-	//auto PivotRotation = [&rotation, &invRotation](ndMesh* const)
 	{
 		auto ApplyChildTransforms = [&rotation, &invRotation](ndMesh* const nodePtr)
 		{
@@ -1117,6 +1128,7 @@ void ndMesh::ApplyCoordinateRotation(const ndMatrix& rotation)
 	ndAssert(rotation.TestOrthogonal());
 	const ndMatrix invRotation(rotation.OrthoInverse());
 
+	ndAssert(0);
 	auto CoordinateRotation = [&rotation, &invRotation](ndMesh* const node)
 	{
 		const ndMatrix nodeMatrix(node->m_matrix);
@@ -1240,13 +1252,6 @@ ndMatrix ndMesh::CalculateLocalMatrix(ndVector& sizeOut) const
 	sizeOut.m_z = ndFloat32(0.5f);
 	sizeOut.m_w = ndFloat32(0.0f);
 
-	//ndMatrix localAxis(ndGetIdentityMatrix());
-	//if (GetRigidBody())
-	//{
-	//	const ndMeshBodyKinematic* const body = (ndMeshBodyKinematic*)*GetRigidBody();
-	//	localAxis = body->m_shapeInstance.m_localMatrix;
-	//	localAxis.m_posit = ndVector::m_wOne;
-	//}
 	ndMatrix matrix(ndGetIdentityMatrix());
 	if (meshEffect)
 	{

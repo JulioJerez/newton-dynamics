@@ -18,6 +18,7 @@ bool ndGetLoadFileName(char* const fileName, int maxSize);
 bool ndGetSaveFileName(char* const fileName, int maxSize);
 
 bool ndGetImportFbxFileName(char* const fileName, int maxSize);
+bool ndGetImportUsdFileName(char* const fileName, int maxSize);
 bool ndGetImportUrdfFileName(char* const fileName, int maxSize);
 
 bool ndGetExportFbxFileName(char* const fileName, int maxSize);

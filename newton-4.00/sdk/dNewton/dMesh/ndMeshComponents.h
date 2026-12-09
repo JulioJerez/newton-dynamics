@@ -45,6 +45,7 @@ class ndMeshBodyDynamic : public ndMeshBodyKinematic
 	D_NEWTON_API virtual bool operator==(const ndMeshBody& other) const override;
 
 	D_NEWTON_API virtual ndBody* CreateObject() const override;
+	D_NEWTON_API virtual void ApplyTransform(const ndMatrix& matrix) override;
 	D_NEWTON_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_NEWTON_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 

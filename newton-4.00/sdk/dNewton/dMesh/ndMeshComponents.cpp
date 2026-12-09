@@ -94,6 +94,11 @@ ndBody* ndMeshBodyDynamic::CreateObject() const
 	return body;
 }
 
+void ndMeshBodyDynamic::ApplyTransform(const ndMatrix& matrix)
+{
+	ndMeshBodyKinematic::ApplyTransform(matrix);
+}
+
 ndMeshLoopJoint::ndMeshLoopJoint(const ndCloseLoopConstraints* const owner)
 	:ndClassAlloc()
 	,m_owner(ndWeakPtr<const ndCloseLoopConstraints>(owner))

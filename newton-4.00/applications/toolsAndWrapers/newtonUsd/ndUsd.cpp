@@ -77,10 +77,27 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		BuildComplementCollidingPairs();
 		stage.Traverse(this, ProcessCloseLoops);
 		SaveCollidingPairs();
+
+		ApplyTransforms();
 	}
 
 	bool ProcessHierarchy(const UsdPrim& prim);
 	bool ProcessCloseLoops(const UsdPrim& prim);
+
+	void ApplyTransforms()
+	{
+		if (!m_mesh)
+		{
+			return;
+		}
+
+		// scale mesh
+		ndMatrix scaleMatrx(ndGetIdentityMatrix());
+		scaleMatrx[0][0] = m_metersPerUnit;
+		scaleMatrx[1][1] = m_metersPerUnit;
+		scaleMatrx[2][2] = m_metersPerUnit;
+		m_mesh->ApplyTransform(scaleMatrx * m_cordinateRotation);
+	}
 
 	void ReadConfiParameters()
 	{
@@ -94,7 +111,7 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		upaxis.ToLower();
 		if (upaxis == "z")
 		{
-			m_cordinateRotation = ndPitchMatrix(ndFloat32(90.0f) * ndDegreeToRad);
+			m_cordinateRotation = ndPitchMatrix(ndFloat32(-90.0f) * ndDegreeToRad);
 		}
 		else if (upaxis == "y")
 		{
@@ -583,9 +600,9 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			{
 				ndMeshCollisionShapeBox* const shapePtr = new ndMeshCollisionShapeBox();
 				// debug this later
-				shapePtr->m_x = 0.5f * scale.m_x;
-				shapePtr->m_y = 0.5f * scale.m_y;
-				shapePtr->m_z = 0.5f * scale.m_z;
+				shapePtr->m_x = scale.m_x;
+				shapePtr->m_y = scale.m_y;
+				shapePtr->m_z = scale.m_z;
 				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
 				dynamicBody->m_shapeInstance.m_shape = shape;
 			}
@@ -600,7 +617,7 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			{
 				ndMeshCollisionShapeSphere* const shapePtr = new ndMeshCollisionShapeSphere();
 				// debug this later
-				shapePtr->m_radius = 0.5f * scale.m_x;
+				shapePtr->m_radius = scale.m_x;
 				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
 				dynamicBody->m_shapeInstance.m_shape = shape;
 			}
@@ -798,6 +815,10 @@ bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 					CollidinPairKey pairKey(node0, *node1);
 					m_collisionFilter.Remove(pairKey);
 				}
+			}
+			else if (relName == "material:binding:physics")
+			{
+				// do nothing
 			}
 			else
 			{
