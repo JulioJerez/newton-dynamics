@@ -22,10 +22,9 @@
 #include <iostream>
 #include <string>
 
-#include "stage.hh"
-#include "load-usd.hh"
-#include "geom-xform.hh"
-
+#include <stage.hh>
+#include <layer.hh>
+#include <load-usd.hh>
 
 #include <ndNewtonInc.h>
 
