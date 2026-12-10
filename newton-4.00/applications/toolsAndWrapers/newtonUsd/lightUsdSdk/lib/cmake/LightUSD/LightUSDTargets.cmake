@@ -19,7 +19,7 @@ set(CMAKE_IMPORT_FILE_VERSION 1)
 set(_cmake_targets_defined "")
 set(_cmake_targets_not_defined "")
 set(_cmake_expected_targets "")
-foreach(_cmake_expected_target IN ITEMS lightusd::lightusd_core_c lightusd::lightusd_core lightusd::c lightusd::validation lightusd::validation_c lightusd::tydra lightusd::render_c lightusd::lightusd_rb_solver lightusd::c_shared lightusd::lightusd_asset_import lightusd::lightusd_obj_import lightusd::lightusd_tinyvdb)
+foreach(_cmake_expected_target IN ITEMS lightusd::lightusd_core_c lightusd::lightusd_core lightusd::c lightusd::validation lightusd::validation_c lightusd::tydra lightusd::render_c lightusd::lightusd_rb_solver lightusd::lightusd_asset_import lightusd::lightusd_obj_import lightusd::lightusd_tinyvdb)
   list(APPEND _cmake_expected_targets "${_cmake_expected_target}")
   if(TARGET "${_cmake_expected_target}")
     list(APPEND _cmake_targets_defined "${_cmake_expected_target}")
@@ -114,14 +114,6 @@ add_library(lightusd::lightusd_rb_solver STATIC IMPORTED)
 
 set_target_properties(lightusd::lightusd_rb_solver PROPERTIES
   INTERFACE_COMPILE_FEATURES "cxx_std_17"
-  INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/include"
-)
-
-# Create imported target lightusd::c_shared
-add_library(lightusd::c_shared SHARED IMPORTED)
-
-set_target_properties(lightusd::c_shared PROPERTIES
-  INTERFACE_COMPILE_DEFINITIONS "LIGHTUSD_C_USE_SHARED=1"
   INTERFACE_INCLUDE_DIRECTORIES "${_IMPORT_PREFIX}/include"
 )
 

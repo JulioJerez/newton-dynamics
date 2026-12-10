@@ -774,6 +774,8 @@ ndMatrix ndMesh::CalculateGlobalMatrix(ndMesh* const parent) const
 
 void ndMesh::ApplyTransform(const ndMatrix& transform)
 {
+	GetLoopJoints()->ApplySaveGlobalTransform(transform);
+
 	auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rotation)
 	{
 		ndMatrix scaleMatrix(ndGetIdentityMatrix());
@@ -924,6 +926,8 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 			basePoseMatrix.PushBack(parentBasePoseMatrix);
 		}
 	}
+
+	GetLoopJoints()->CalculateLocalTransform();
 }
 
 void ndMesh::ApplyBonesRotation(const ndMatrix& rotation)
@@ -1748,176 +1752,6 @@ ndSharedPtr<ndJointBilateralConstraint> ndMesh::CreateJoint()
 	return joint;
 }
 
-ndCloseLoopConstraints::ndCloseLoopConstraints()
-	:ndMesh()
-	,m_loopJoints()
-{
-	SetName(ndCloseLoopConstraints::StaticClassName());
-}
-
-ndCloseLoopConstraints::ndCloseLoopConstraints(const ndCloseLoopConstraints& src)
-	:ndMesh(src)
-	,m_loopJoints()
-{
-	const ndMesh* const root = src.GetRoot();
-	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptr = src.m_loopJoints.GetFirst(); ptr; ptr = ptr->GetNext())
-	{
-		ndSharedPtr<ndMeshLoopJoint>& srcLoop = ptr->GetInfo();
-
-		const ndSharedPtr<ndMeshJoint> joint(srcLoop->m_joint->Duplicate());
-		ndMesh* const childReference = root->FindByName(srcLoop->m_childNode->GetName());
-		ndMesh* const parentdReference = root->FindByName(srcLoop->m_parentNode->GetName());
-		ndSharedPtr<ndMeshLoopJoint> loopJoint(new ndMeshLoopJoint(this, joint, childReference, parentdReference));
-		m_loopJoints.Append(loopJoint);
-	}
-}
-
-ndMesh* ndCloseLoopConstraints::GetAsMesh()
-{
-	return nullptr;
-}
-
-const ndMesh* ndCloseLoopConstraints::GetAsMesh() const
-{
-	return nullptr;
-}
-
-ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints()
-{
-	return this;
-}
-
-const ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints() const
-{
-	return this;
-}
-
-void ndCloseLoopConstraints::UpdateNames()
-{
-	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	{
-		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
-		loop->UpdateName();
-	}
-}
-
-ndMesh* ndCloseLoopConstraints::CreateClone() const
-{
-	const ndCloseLoopConstraints* const self = GetAsCloseLoopConstraints();
-	ndAssert(self);
-	return new ndCloseLoopConstraints(*self);
-}
-
-void ndCloseLoopConstraints::CreateCloneFixDependencies()
-{
-	ndMesh::CreateCloneFixDependencies();
-
-	const ndMesh* const root = GetRoot();
-	//ndCloseLoopConstraints* const loopList = GetAsCloseLoopConstraints();
-	//for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = loopList->m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	{
-		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
-		ndMesh* const childReference = root->FindByName(loop->m_childNode->GetName());
-		ndMesh* const parentdReference = root->FindByName(loop->m_parentNode->GetName());
-		ndAssert(childReference);
-		ndAssert(parentdReference);
-		loop->m_childNode = childReference;
-		loop->m_parentNode = parentdReference;
-		loop->m_joint->DuplicateFixDependencies(root);
-	}
-}
-
-bool ndCloseLoopConstraints::operator==(const ndMesh& other) const
-{
-	bool test = ndMesh::operator==(other);
-	ndAssert(0);
-	return test;
-}
-
-ndCollidingPairs::ndCollidingPairs()
-	:ndMesh()
-	,m_collidingPairs()
-{
-	SetName(ndCollidingPairs::StaticClassName());
-}
-
-ndCollidingPairs::ndCollidingPairs(const ndCollidingPairs& src)
-	:ndMesh(src)
-	,m_collidingPairs()
-{
-	const ndMesh* const root = src.GetRoot();
-	for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* ptr = src.m_collidingPairs.GetFirst(); ptr; ptr = ptr->GetNext())
-	{
-		ndSharedPtr<ndMeshCollidingPair>& srcPair = ptr->GetInfo();
-
-		ndMesh* const childReference = root->FindByName(srcPair->m_childNode->GetName());
-		ndMesh* const parentdReference = root->FindByName(srcPair->m_parentNode->GetName());
-		ndSharedPtr<ndMeshCollidingPair> pair(new ndMeshCollidingPair(childReference, parentdReference));
-		m_collidingPairs.Append(pair);
-	}
-}
-
-ndMesh* ndCollidingPairs::CreateClone() const
-{
-	const ndCollidingPairs* const self = GetAsCollidingPairs();
-	ndAssert(self);
-	return new ndCollidingPairs(*self);
-}
-
-void ndCollidingPairs::CreateCloneFixDependencies()
-{
-	ndMesh::CreateCloneFixDependencies();
-
-	const ndMesh* const root = GetRoot();
-	//ndCollidingPairs* const pairList = GetAsCollidingPairs();
-	for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* ptrLoops = m_collidingPairs.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	{
-		ndSharedPtr<ndMeshCollidingPair>& pair = ptrLoops->GetInfo();
-		ndMesh* const childReference = root->FindByName(pair->m_childNode->GetName());
-		ndMesh* const parentdReference = root->FindByName(pair->m_parentNode->GetName());
-		ndAssert(childReference);
-		ndAssert(parentdReference);
-		pair->m_childNode = childReference;
-		pair->m_parentNode = parentdReference;
-	}
-}
-
-bool ndCollidingPairs::operator==(const ndMesh& other) const
-{
-	bool test = ndMesh::operator==(other);
-	ndAssert(0);
-	return test;
-}
-
-ndMesh* ndCollidingPairs::GetAsMesh()
-{
-	return nullptr;
-}
-
-const ndMesh* ndCollidingPairs::GetAsMesh() const
-{
-	return nullptr;
-}
-
-ndCollidingPairs* ndCollidingPairs::GetAsCollidingPairs()
-{
-	return this;
-}
-
-void ndCollidingPairs::UpdateNames()
-{
-	//for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* ptrLoops = m_collidingPairs.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	//{
-	//	//ndSharedPtr<ndMeshCollidingPair>& pair = ptrLoops->GetInfo();
-	//}
-}
-
-const ndCollidingPairs* ndCollidingPairs::GetAsCollidingPairs() const
-{
-	return this;
-}
-
 ndSharedPtr<ndMeshJoint> ndMesh::LoadJoint(const nd::TiXmlElement* const xmlJoint) const
 {
 	const ndMesh* mesh = this;
@@ -2028,6 +1862,9 @@ ndSharedPtr<ndMeshTransformModifier> ndMesh::LoadModifier(const nd::TiXmlElement
 	return modifier;
 }
 
+// ********************************************************
+//
+// ********************************************************
 ndRenderMaterials::ndRenderMaterials()
 	:ndMesh()
 	,m_materialList()
@@ -2071,4 +1908,210 @@ ndMesh* ndRenderMaterials::CreateClone() const
 {
 	ndAssert(0);
 	return nullptr;
+}
+
+// ********************************************************
+//
+// ********************************************************
+ndCollidingPairs::ndCollidingPairs()
+	:ndMesh()
+	, m_collidingPairs()
+{
+	SetName(ndCollidingPairs::StaticClassName());
+}
+
+ndCollidingPairs::ndCollidingPairs(const ndCollidingPairs& src)
+	:ndMesh(src)
+	,m_collidingPairs()
+{
+	const ndMesh* const root = src.GetRoot();
+	for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* ptr = src.m_collidingPairs.GetFirst(); ptr; ptr = ptr->GetNext())
+	{
+		ndSharedPtr<ndMeshCollidingPair>& srcPair = ptr->GetInfo();
+
+		ndMesh* const childReference = root->FindByName(srcPair->m_childNode->GetName());
+		ndMesh* const parentdReference = root->FindByName(srcPair->m_parentNode->GetName());
+		ndSharedPtr<ndMeshCollidingPair> pair(new ndMeshCollidingPair(childReference, parentdReference));
+		m_collidingPairs.Append(pair);
+	}
+}
+
+ndMesh* ndCollidingPairs::CreateClone() const
+{
+	const ndCollidingPairs* const self = GetAsCollidingPairs();
+	ndAssert(self);
+	return new ndCollidingPairs(*self);
+}
+
+void ndCollidingPairs::CreateCloneFixDependencies()
+{
+	ndMesh::CreateCloneFixDependencies();
+
+	const ndMesh* const root = GetRoot();
+	//ndCollidingPairs* const pairList = GetAsCollidingPairs();
+	for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* ptrLoops = m_collidingPairs.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
+	{
+		ndSharedPtr<ndMeshCollidingPair>& pair = ptrLoops->GetInfo();
+		ndMesh* const childReference = root->FindByName(pair->m_childNode->GetName());
+		ndMesh* const parentdReference = root->FindByName(pair->m_parentNode->GetName());
+		ndAssert(childReference);
+		ndAssert(parentdReference);
+		pair->m_childNode = childReference;
+		pair->m_parentNode = parentdReference;
+	}
+}
+
+bool ndCollidingPairs::operator==(const ndMesh& other) const
+{
+	bool test = ndMesh::operator==(other);
+	ndAssert(0);
+	return test;
+}
+
+ndMesh* ndCollidingPairs::GetAsMesh()
+{
+	return nullptr;
+}
+
+const ndMesh* ndCollidingPairs::GetAsMesh() const
+{
+	return nullptr;
+}
+
+ndCollidingPairs* ndCollidingPairs::GetAsCollidingPairs()
+{
+	return this;
+}
+
+void ndCollidingPairs::UpdateNames()
+{
+	//for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* ptrLoops = m_collidingPairs.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
+	//{
+	//	//ndSharedPtr<ndMeshCollidingPair>& pair = ptrLoops->GetInfo();
+	//}
+}
+
+const ndCollidingPairs* ndCollidingPairs::GetAsCollidingPairs() const
+{
+	return this;
+}
+
+// ********************************************************************
+//
+// ********************************************************************
+ndCloseLoopConstraints::ndCloseLoopConstraints()
+	:ndMesh()
+	, m_loopJoints()
+{
+	SetName(ndCloseLoopConstraints::StaticClassName());
+}
+
+ndCloseLoopConstraints::ndCloseLoopConstraints(const ndCloseLoopConstraints& src)
+	:ndMesh(src)
+	,m_loopJoints()
+{
+	const ndMesh* const root = src.GetRoot();
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptr = src.m_loopJoints.GetFirst(); ptr; ptr = ptr->GetNext())
+	{
+		ndSharedPtr<ndMeshLoopJoint>& srcLoop = ptr->GetInfo();
+
+		const ndSharedPtr<ndMeshJoint> joint(srcLoop->m_joint->Duplicate());
+		ndMesh* const childReference = root->FindByName(srcLoop->m_childNode->GetName());
+		ndMesh* const parentdReference = root->FindByName(srcLoop->m_parentNode->GetName());
+		ndSharedPtr<ndMeshLoopJoint> loopJoint(new ndMeshLoopJoint(this, joint, childReference, parentdReference));
+		m_loopJoints.Append(loopJoint);
+	}
+}
+
+ndMesh* ndCloseLoopConstraints::GetAsMesh()
+{
+	return nullptr;
+}
+
+const ndMesh* ndCloseLoopConstraints::GetAsMesh() const
+{
+	return nullptr;
+}
+
+ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints()
+{
+	return this;
+}
+
+const ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints() const
+{
+	return this;
+}
+
+void ndCloseLoopConstraints::UpdateNames()
+{
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
+	{
+		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
+		loop->UpdateName();
+	}
+}
+
+ndMesh* ndCloseLoopConstraints::CreateClone() const
+{
+	const ndCloseLoopConstraints* const self = GetAsCloseLoopConstraints();
+	ndAssert(self);
+	return new ndCloseLoopConstraints(*self);
+}
+
+void ndCloseLoopConstraints::CreateCloneFixDependencies()
+{
+	ndMesh::CreateCloneFixDependencies();
+
+	const ndMesh* const root = GetRoot();
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
+	{
+		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
+		ndMesh* const childReference = root->FindByName(loop->m_childNode->GetName());
+		ndMesh* const parentdReference = root->FindByName(loop->m_parentNode->GetName());
+		ndAssert(childReference);
+		ndAssert(parentdReference);
+		loop->m_childNode = childReference;
+		loop->m_parentNode = parentdReference;
+		loop->m_joint->DuplicateFixDependencies(root);
+	}
+}
+
+void ndCloseLoopConstraints::ApplySaveGlobalTransform(const ndMatrix& transform)
+{
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* node = m_loopJoints.GetFirst(); node; node = node->GetNext())
+	{
+		ndMeshLoopJoint* const loopJoint = *node->GetInfo();
+		ndMeshJoint* const joint = *loopJoint->m_joint;
+		joint->m_localFrame0 = joint->m_localFrame0 * loopJoint->m_childNode->CalculateGlobalMatrix() * transform;
+		joint->m_localFrame1 = joint->m_localFrame1 * loopJoint->m_parentNode->CalculateGlobalMatrix() * transform;
+	}
+}
+
+bool ndCloseLoopConstraints::operator==(const ndMesh& other) const
+{
+	bool test = ndMesh::operator==(other);
+	ndAssert(0);
+	return test;
+}
+
+void ndCloseLoopConstraints::CalculateLocalTransform()
+{
+	auto CalculateLocalFrame = [](const ndMatrix& globalMatrix, const ndMesh* const node)
+	{
+		ndVector scale;
+		ndMatrix axis;
+		ndMatrix orthoMatrix;
+		const ndMatrix nodeMatrix(node->CalculateGlobalMatrix());
+		globalMatrix.PolarDecomposition(orthoMatrix, scale, axis);
+		return orthoMatrix * nodeMatrix.OrthoInverse();
+	};
+
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* node = m_loopJoints.GetFirst(); node; node = node->GetNext())
+	{
+		ndMeshLoopJoint* const loopJoint = *node->GetInfo();
+		ndMeshJoint* const joint = *loopJoint->m_joint;
+		joint->m_localFrame0 = CalculateLocalFrame(joint->m_localFrame0, *loopJoint->m_childNode);
+		joint->m_localFrame1 = CalculateLocalFrame(joint->m_localFrame1, *loopJoint->m_parentNode);
+	}
 }

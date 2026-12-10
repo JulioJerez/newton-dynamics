@@ -83,48 +83,14 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		ApplyTransforms();
 	}
 
+	void ApplyTransforms();
+	void SaveCollidingPairs();
+	void ReadConfigParameters();
+	void BuildComplementCollidingPairs();
+
 	bool ProcessJoints(const UsdPrim& prim);
 	bool ProcessHierarchy(const UsdPrim& prim);
 	bool ProcessCloseLoops(const UsdPrim& prim);
-
-	void ApplyTransforms()
-	{
-		if (!m_mesh)
-		{
-			return;
-		}
-
-		// scale mesh
-		ndMatrix scaleMatrx(ndGetIdentityMatrix());
-		scaleMatrx[0][0] = m_metersPerUnit;
-		scaleMatrx[1][1] = m_metersPerUnit;
-		scaleMatrx[2][2] = m_metersPerUnit;
-		m_mesh->ApplyTransform(scaleMatrx * m_cordinateRotation);
-	}
-
-	void ReadConfigParameters()
-	{
-		// get the root Layer's LayerMetas struct:
-		const LayerMeta& metas = m_stage->GetRootLayer()->meta();
-
-		m_worldRootNode = metas.defaultPrim.c_str();
-		m_metersPerUnit = ndFloat32(metas.metersPerUnit);
-		m_kilogramPerUnit = ndFloat32(metas.kilogramsPerUnit);
-		ndString upaxis(metas.upAxis.c_str());
-		upaxis.ToLower();
-		if (upaxis == "z")
-		{
-			m_cordinateRotation = ndPitchMatrix(ndFloat32(-90.0f) * ndDegreeToRad);
-		}
-		else if (upaxis == "y")
-		{
-			//ndAssert(0);
-		}
-		else
-		{
-			ndAssert(0);
-		}
-	}
 
 	static bool ProcessHierarchy(void* context, const UsdPrim& prim)
 	{
@@ -144,44 +110,58 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		return filter.ProcessCloseLoops(prim);
 	}
 
-	void BuildComplementCollidingPairs()
+	ndFloat32 GetFloat(const PrimSpec* const spec, PropNameId id) const
 	{
-		ndArray<ndMesh*> bodies;
-		auto GetBodies = [&](ndMesh* const node)
+		const float* const q = spec->property_value(id)->as_float();
+		if (q)
 		{
-			if (node->GetRigidBody())
-			{
-				bodies.PushBack(node);
-			}
-		};
-		if (m_mesh)
-		{
-			m_mesh->NodeIterator(GetBodies);
+			return q[0];
 		}
-
-		for (ndInt32 i = 0; i < bodies.GetCount(); ++i)
+		else
 		{
-			for (ndInt32 j = i + 1; j < bodies.GetCount(); ++j)
+			const double* const qd = spec->property_value(id)->as_double();
+			if (qd)
 			{
-				// for now just register a colliding pair
-				CollidinPairKey pairKey(bodies[i], bodies[j]);
-				m_collisionFilter.Insert(0, pairKey);
+				return ndReal(qd[0]);
 			}
 		}
+		return ndReal(0.0f);
 	}
 
-	void SaveCollidingPairs()
+	ndVector GetVector3(const PrimSpec* const spec, PropNameId id) const
 	{
-		ndCollidingPairs* const collidingPairs = m_mesh->GetCollingPairs();
-
-		while (m_collisionFilter.GetCount())
+		const float* const q = spec->property_value(id)->as_float3();
+		if (q)
 		{
-			ndTree<ndInt32, CollidinPairKey>::ndNode* const node = m_collisionFilter.GetRoot();
-			const CollidinPairKey& key = node->GetKey();
-			ndSharedPtr<ndMeshCollidingPair> pair(new ndMeshCollidingPair(key.m_nodeA, key.m_nodeB));
-			collidingPairs->m_collidingPairs.Append(pair);
-			m_collisionFilter.Remove(node);
+			return ndVector(q[0], q[1], q[2], ndReal (0.0f));
 		}
+		else
+		{
+			const double* const qd = spec->property_value(id)->as_double3();
+			if (qd)
+			{
+				return ndVector(ndReal(qd[0]), ndReal(qd[1]), ndReal(qd[2]), ndReal(0.0f));
+			}
+		}
+		return ndVector::m_zero;
+	}
+
+	ndVector GetVector4(const PrimSpec* const spec, PropNameId id) const
+	{
+		const float* const q = spec->property_value(id)->as_float4();
+		if (q)
+		{
+			return ndVector(q[0], q[1], q[2], q[3]);
+		}
+		else
+		{
+			const double* const qd = spec->property_value(id)->as_double4();
+			if (qd)
+			{
+				return ndVector(ndReal(qd[0]), ndReal(qd[1]), ndReal(qd[2]), ndReal(qd[3]));
+			}
+		}
+		return ndVector::m_zero;
 	}
 
 	ndMatrix m_cordinateRotation;
@@ -323,6 +303,58 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // ParticleField3DGaussianSplat | concrete | rendered | Next Vulkan / RT Gaussian carrier plus 26.08 fallbacks and validation |
 
 
+#if 0
+void Debug(const char* const)
+{
+}
+#else
+
+void Debug(const char* const path)
+{
+	char* names[] =
+	{
+		"joint.usda",
+		"sphere.usda",
+		"boxBox.usda",
+		"boxQuad.usda",
+		"pairFilters.usda",
+		"groupFilters.usda",
+		"distanceJoint.usda",
+	};
+
+	ndString basePath(path);
+	for (ndInt32 i = 0; i < sizeof(names) / sizeof(names[0]); ++i)
+	{
+		const ndString name(basePath + names[i]);
+
+		Stage stage;
+		std::string err;
+		std::string warn;
+		LoadUSDOptions load_opts;
+		const std::string filename(name.GetStr());
+		bool ok = LoadUSD(filename, &stage, load_opts, &warn, &err);
+		if (!ok)
+		{
+			ndAssert(0);
+		}
+		if (warn.size())
+		{
+			printf("warning %s\n", warn.c_str());
+		}
+
+		ParcelContext filter(stage);
+
+		// test saving the mesh 
+		if (*filter.m_mesh)
+		{
+			ndString path(name.GetPath() + name.GetName() + ".nd");
+			ndMeshLoader loader(filter.m_mesh);
+			loader.SaveMesh(path);
+		}
+	}
+}
+#endif
+
 int main(int argc, char** argv)
 {
 	if (argc < 2)
@@ -374,6 +406,7 @@ int main(int argc, char** argv)
 		loader.SaveMesh(path);
 	}
 
+	Debug(src.GetPath().GetStr());
 	return 0;
 }
 
@@ -451,11 +484,10 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		}
 
 		ndFloat32 size = ndFloat32(1.0f);
-		ndVector scale(1.0f);
+		ndVector transfromScale(1.0f);
 		ndQuaternion rotation;
 		ndVector translation (ndVector::m_wOne);
 
-		//ndVector scale(ndVector::m_one);
 		ndArray<ndVector> uvArray;
 		ndArray<ndVector> pointsArray;
 		ndArray<ndVector> normalsArray;
@@ -477,11 +509,11 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		
 			if (proName == "size")
 			{
-				size = ndFloat32(*spec->property_value(slot.name_id)->as_double());
+				size = GetFloat(spec, slot.name_id);
 			}
 			else if (proName == "physics:mass")
 			{
-				ndFloat32 mass = *spec->property_value(slot.name_id)->as_float();
+				ndFloat32 mass = GetFloat (spec, slot.name_id);
 				if (mass > ndFloat32(0.0f))
 				{
 					dynamicBody->m_invMass = ndFloat32(1.0f) / mass;
@@ -490,8 +522,7 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			else if (proName == "physics:centerofmass")
 			{
 				ndAssert(dynamicBody);
-				const float* const values = spec->property_value(slot.name_id)->as_float3();
-				ndVector com(ndFloat32(values[0]), ndFloat32(values[1]), ndFloat32(values[2]), ndFloat32(0.0f));
+				ndVector com(GetVector3(spec, slot.name_id));
 				dynamicBody->m_localCentreOfMass = com;
 			}
 			else if (proName == "physics:approximation")
@@ -510,35 +541,17 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			}
 			else if (proName == "xformop:scale")
 			{
-				const float* const values = spec->property_value(slot.name_id)->as_float3();
-				scale = ndVector(ndFloat32(values[0]), ndFloat32(values[1]), ndFloat32(values[2]), ndFloat32(0.0f));
+				transfromScale = GetVector3(spec, slot.name_id);
 			}
 			else if (proName == "xformop:translate")
 			{
-				//ndMatrix matrix (node->GetInfo()->GetMatrix());
-				const double* const values = spec->property_value(slot.name_id)->as_double3();
-				//matrix.m_posit.m_x = ndFloat32(values[0]);
-				//matrix.m_posit.m_y = ndFloat32(values[1]);
-				//matrix.m_posit.m_z = ndFloat32(values[2]);
-				//node->GetInfo()->SetMatrix(matrix);
-				translation.m_x = ndFloat32(values[0]);
-				translation.m_y = ndFloat32(values[1]);
-				translation.m_z = ndFloat32(values[2]);
+				translation = GetVector3(spec, slot.name_id);
+				translation.m_w = ndFloat32(1.0f);
 			}
 			else if (proName == "xformop:orient")
 			{
-				ndMatrix matrix(node->GetInfo()->GetMatrix());
-				//const double* const values = spec->property_value(slot.name_id)->ouble3();
-				//matrix.m_posit.m_x = ndFloat32(values[0]);
-				//matrix.m_posit.m_y = ndFloat32(values[1]);
-				//matrix.m_posit.m_z = ndFloat32(values[2]);
-				const float* const q = spec->property_value(slot.name_id)->as_float4();
-				ndFloat32 q0 = ndFloat32(q[1]);
-				ndFloat32 q1 = ndFloat32(q[2]);
-				ndFloat32 q2 = ndFloat32(q[3]);
-				ndFloat32 q3 = ndFloat32(q[0]);
-				rotation = ndQuaternion (q0, q1, q2, q3);
-				//node->GetInfo()->SetMatrix(matrix);
+				ndVector q(GetVector4(spec, slot.name_id));
+				rotation = ndQuaternion (q[1], q[2], q[3], q[0]);
 			}
 
 			else if (proName == "xformoporder")
@@ -620,9 +633,9 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		}
 
 		ndMatrix scaleMatrix(ndGetIdentityMatrix());
-		scaleMatrix[0][0] = scale[0];
-		scaleMatrix[1][1] = scale[1];
-		scaleMatrix[2][2] = scale[2];
+		scaleMatrix[0][0] = transfromScale[0];
+		scaleMatrix[1][1] = transfromScale[1];
+		scaleMatrix[2][2] = transfromScale[2];
 
 		ndMatrix matrix(scaleMatrix * ndCalculateMatrix(rotation, translation));
 		matrix.m_posit = translation;
@@ -650,25 +663,21 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		}
 		else if (!strcmp(keyword, "sphere"))
 		{
-			ndAssert(0);
-			//primitiveParamerers.m_sphere.m_radius = scale.m_x;
-			//node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_sphere);
-			//node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
+			primitiveParamerers.m_sphere.m_radius = size;
+			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_sphere);
+			node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
 
 			if (dynamicBody)
 			{
-				ndAssert(0);
-				//ndMeshCollisionShapeSphere* const shapePtr = new ndMeshCollisionShapeSphere();
-				//shapePtr->m_radius = scale.m_x;
-				//ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
-				//dynamicBody->m_shapeInstance.m_shape = shape;
+				ndMeshCollisionShapeSphere* const shapePtr = new ndMeshCollisionShapeSphere();
+				shapePtr->m_radius = size;
+				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
+				dynamicBody->m_shapeInstance.m_shape = shape;
 			}
 		}
 		else if (!strcmp(keyword, "mesh"))
 		{
 			ndAssert(faceVertexArray.GetCount());
-
-			//scale.m_w = ndFloat32(0.0f);
 
 			// we have a visual mesh, build the mesh effect
 			auto CreateGeometry = [&]()
@@ -678,21 +687,21 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				ndArray<ndMeshEffect::ndMaterial>& materials = meshEffect->GetMaterials();
 				materials.PushBack(ndMeshEffect::ndMaterial());
 				meshEffect->BeginBuild();
+				const ndVector scale(ndVector(size)& ndVector::m_triplexMask);
 				for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
 				{
 					meshEffect->BeginBuildFace();
 					const ndInt32 indexCount = faceVertexArray[j];
 					for (ndInt32 i = 0; i < indexCount; ++i)
 					{
-						ndAssert(0);
-						//ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
-						//const ndBigVector point(scale * pointsArray[vertexIndex]);
-						//const ndVector normal((normalsArray.GetCount() == faceVertexIndices.GetCount()) ? normalsArray[indexStart + i] : ndVector::m_zero);
-						//const ndVector uv((uvArray.GetCount() == faceVertexIndices.GetCount()) ? uvArray[indexStart + i] : ndVector::m_zero);
-						//meshEffect->AddMaterial(0);
-						//meshEffect->AddPoint(point.m_x, point.m_y, point.m_z);
-						//meshEffect->AddNormal(normal.m_x, normal.m_y, normal.m_z);
-						//meshEffect->AddUV0(uv.m_x, uv.m_y);
+						ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
+						const ndBigVector point(scale * pointsArray[vertexIndex]);
+						const ndVector normal((normalsArray.GetCount() == faceVertexIndices.GetCount()) ? normalsArray[indexStart + i] : ndVector::m_zero);
+						const ndVector uv((uvArray.GetCount() == faceVertexIndices.GetCount()) ? uvArray[indexStart + i] : ndVector::m_zero);
+						meshEffect->AddMaterial(0);
+						meshEffect->AddUV0(uv.m_x, uv.m_y);
+						meshEffect->AddPoint(point.m_x, point.m_y, point.m_z);
+						meshEffect->AddNormal(normal.m_x, normal.m_y, normal.m_z);
 					}
 					indexStart += indexCount;
 					meshEffect->EndBuildFace();
@@ -873,6 +882,79 @@ bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 	return true;
 }
 
+void ParcelContext::ReadConfigParameters()
+{
+	// get the root Layer's LayerMetas struct:
+	const LayerMeta& metas = m_stage->GetRootLayer()->meta();
+
+	m_worldRootNode = metas.defaultPrim.c_str();
+	m_metersPerUnit = ndFloat32(metas.metersPerUnit);
+	m_kilogramPerUnit = ndFloat32(metas.kilogramsPerUnit);
+
+	//m_metersPerUnit = 1.0f;
+
+	ndString upaxis(metas.upAxis.c_str());
+	upaxis.ToLower();
+	if (upaxis == "z")
+	{
+		m_cordinateRotation = ndPitchMatrix(ndFloat32(-90.0f) * ndDegreeToRad);
+	}
+}
+
+void ParcelContext::BuildComplementCollidingPairs()
+{
+	ndArray<ndMesh*> bodies;
+	auto GetBodies = [&](ndMesh* const node)
+	{
+		if (node->GetRigidBody())
+		{
+			bodies.PushBack(node);
+		}
+	};
+	if (m_mesh)
+	{
+		m_mesh->NodeIterator(GetBodies);
+	}
+
+	for (ndInt32 i = 0; i < bodies.GetCount(); ++i)
+	{
+		for (ndInt32 j = i + 1; j < bodies.GetCount(); ++j)
+		{
+			// for now just register a colliding pair
+			CollidinPairKey pairKey(bodies[i], bodies[j]);
+			m_collisionFilter.Insert(0, pairKey);
+		}
+	}
+}
+
+void ParcelContext::SaveCollidingPairs()
+{
+	ndCollidingPairs* const collidingPairs = m_mesh->GetCollingPairs();
+
+	while (m_collisionFilter.GetCount())
+	{
+		ndTree<ndInt32, CollidinPairKey>::ndNode* const node = m_collisionFilter.GetRoot();
+		const CollidinPairKey& key = node->GetKey();
+		ndSharedPtr<ndMeshCollidingPair> pair(new ndMeshCollidingPair(key.m_nodeA, key.m_nodeB));
+		collidingPairs->m_collidingPairs.Append(pair);
+		m_collisionFilter.Remove(node);
+	}
+}
+
+void ParcelContext::ApplyTransforms()
+{
+	if (!m_mesh)
+	{
+		return;
+	}
+
+	// scale mesh
+	ndMatrix scaleMatrx(ndGetIdentityMatrix());
+	scaleMatrx[0][0] = m_metersPerUnit;
+	scaleMatrx[1][1] = m_metersPerUnit;
+	scaleMatrx[2][2] = m_metersPerUnit;
+	m_mesh->ApplyTransform(scaleMatrx * m_cordinateRotation);
+}
 
 bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 {
@@ -997,23 +1079,20 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 
 		if (proName == "physics:localpos0")
 		{
-			const float* const v = spec->property_value(slot.name_id)->as_float3();
-			localPos0 = ndVector(ndFloat32(v[0]), ndFloat32(v[1]), ndFloat32(v[2]), ndFloat32(1.0f));
+			localPos0 = GetVector3(spec, slot.name_id) | ndVector::m_wOne;
 		}
 		else if (proName == "physics:localpos1")
 		{
-			const float* const v = spec->property_value(slot.name_id)->as_float3();
-			localPos1 = ndVector(ndFloat32(v[0]), ndFloat32(v[1]), ndFloat32(v[2]), ndFloat32(1.0f));
+			localPos1 = GetVector3(spec, slot.name_id) | ndVector::m_wOne;
 		}
 		else if (proName == "physics:localrot0")
 		{
-			// USD quatf is (w, x, y, z) -> Newton ndQuaternion is (x, y, z, w)
-			const float* const q = spec->property_value(slot.name_id)->as_float4();
+			ndVector q(GetVector4(spec, slot.name_id));
 			localRot0 = ndQuaternion(ndFloat32(q[1]), ndFloat32(q[2]), ndFloat32(q[3]), ndFloat32(q[0]));
 		}
 		else if (proName == "physics:localrot1")
 		{
-			const float* const q = spec->property_value(slot.name_id)->as_float4();
+			ndVector q(GetVector4(spec, slot.name_id));
 			localRot1 = ndQuaternion(ndFloat32(q[1]), ndFloat32(q[2]), ndFloat32(q[3]), ndFloat32(q[0]));
 		}
 		else if (proName == "physics:axis")
@@ -1047,7 +1126,7 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 				const ndInt32 idx = AxisIndex(axisStr);
 				if (idx >= 0)
 				{
-					const ndFloat32 val = ndFloat32(*spec->property_value(slot.name_id)->as_float());
+					const ndFloat32 val = GetFloat(spec, slot.name_id);
 					if (proName.Find(":low") > 0)
 					{
 						hasLow[idx] = true;
@@ -1068,7 +1147,7 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 				? ((primaryAxis == "y") ? 1 : ((primaryAxis == "z") ? 2 : 0))
 				: ((primaryAxis == "y") ? 4 : ((primaryAxis == "z") ? 5 : 3));
 			hasLow[idx] = true;
-			limitLow[idx] = ndFloat32(*spec->property_value(slot.name_id)->as_float());
+			limitLow[idx] = GetFloat(spec, slot.name_id);
 		}
 		else if (proName == "physics:upperlimit")
 		{
@@ -1076,7 +1155,7 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 				? ((primaryAxis == "y") ? 1 : ((primaryAxis == "z") ? 2 : 0))
 				: ((primaryAxis == "y") ? 4 : ((primaryAxis == "z") ? 5 : 3));
 			hasHigh[idx] = true;
-			limitHigh[idx] = ndFloat32(*spec->property_value(slot.name_id)->as_float());
+			limitHigh[idx] = GetFloat(spec, slot.name_id);
 		}
 		else if (proName.Find("drive:") == 0)
 		{
@@ -1231,7 +1310,6 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	{
 		ndAssert(0);
 	}
-
 
 	return true;
 }

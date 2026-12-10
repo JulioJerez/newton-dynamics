@@ -311,6 +311,9 @@ class ndCloseLoopConstraints: public ndMesh
 	D_NEWTON_API virtual ndMesh* CreateClone() const override;
 	D_NEWTON_API virtual bool operator==(const ndMesh& other) const override;
 
+	D_NEWTON_API void CalculateLocalTransform();
+	D_NEWTON_API void ApplySaveGlobalTransform(const ndMatrix& transform);
+	
 	ndList<ndSharedPtr<ndMeshLoopJoint>> m_loopJoints;
 };
 

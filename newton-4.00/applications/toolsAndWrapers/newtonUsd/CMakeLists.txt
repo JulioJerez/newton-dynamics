@@ -38,9 +38,7 @@ set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} /Zi /Od /M
 add_executable(${projectName} ${CPP_SOURCE})
 
 target_link_libraries(${projectName}
-   	"psapi.lib"
 	"lightusd_core.lib"
 	"lightusd_core_c.lib"
-	"lightusd_c_static.lib"
 	"lightusd_obj_import.lib"
 )

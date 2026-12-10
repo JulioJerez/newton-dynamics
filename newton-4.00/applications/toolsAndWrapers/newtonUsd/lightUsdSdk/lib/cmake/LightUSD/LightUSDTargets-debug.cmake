@@ -29,11 +29,11 @@ list(APPEND _cmake_import_check_files_for_lightusd::lightusd_core "${_IMPORT_PRE
 set_property(TARGET lightusd::c APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
 set_target_properties(lightusd::c PROPERTIES
   IMPORTED_LINK_INTERFACE_LANGUAGES_DEBUG "CXX"
-  IMPORTED_LOCATION_DEBUG "${_IMPORT_PREFIX}/lib/lightusd_c_static.lib"
+  IMPORTED_LOCATION_DEBUG "${_IMPORT_PREFIX}/lib/lightusd_c.lib"
   )
 
 list(APPEND _cmake_import_check_targets lightusd::c )
-list(APPEND _cmake_import_check_files_for_lightusd::c "${_IMPORT_PREFIX}/lib/lightusd_c_static.lib" )
+list(APPEND _cmake_import_check_files_for_lightusd::c "${_IMPORT_PREFIX}/lib/lightusd_c.lib" )
 
 # Import target "lightusd::validation" for configuration "Debug"
 set_property(TARGET lightusd::validation APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
@@ -84,16 +84,6 @@ set_target_properties(lightusd::lightusd_rb_solver PROPERTIES
 
 list(APPEND _cmake_import_check_targets lightusd::lightusd_rb_solver )
 list(APPEND _cmake_import_check_files_for_lightusd::lightusd_rb_solver "${_IMPORT_PREFIX}/lib/lightusd_rb_solver.lib" )
-
-# Import target "lightusd::c_shared" for configuration "Debug"
-set_property(TARGET lightusd::c_shared APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
-set_target_properties(lightusd::c_shared PROPERTIES
-  IMPORTED_IMPLIB_DEBUG "${_IMPORT_PREFIX}/lib/lightusd_c.lib"
-  IMPORTED_LOCATION_DEBUG "${_IMPORT_PREFIX}/bin/lightusd_c.dll"
-  )
-
-list(APPEND _cmake_import_check_targets lightusd::c_shared )
-list(APPEND _cmake_import_check_files_for_lightusd::c_shared "${_IMPORT_PREFIX}/lib/lightusd_c.lib" "${_IMPORT_PREFIX}/bin/lightusd_c.dll" )
 
 # Import target "lightusd::lightusd_asset_import" for configuration "Debug"
 set_property(TARGET lightusd::lightusd_asset_import APPEND PROPERTY IMPORTED_CONFIGURATIONS DEBUG)
