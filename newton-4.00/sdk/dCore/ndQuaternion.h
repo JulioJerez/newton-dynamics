@@ -31,17 +31,17 @@ class ndMatrix;
 class ndQuaternion: public ndVector
 {
 	public:
-	ndQuaternion(); 
-	ndQuaternion(const ndVector& quat);
+	D_CORE_API ndQuaternion(); 
+	D_CORE_API ndQuaternion(const ndVector& quat);
 	D_CORE_API ndQuaternion (const ndMatrix& matrix);
-	ndQuaternion (ndFloat32 q0, ndFloat32 q1, ndFloat32 q2, ndFloat32 q3);
+	D_CORE_API ndQuaternion (ndFloat32 q0, ndFloat32 q1, ndFloat32 q2, ndFloat32 q3);
 	D_CORE_API ndQuaternion (const ndVector &unit_Axis, ndFloat32 angle);
 
-	ndQuaternion Normalize() const;
-	ndQuaternion Scale(ndFloat32 scale) const;
-	ndQuaternion Inverse () const; 
-	ndQuaternion operator+ (const ndQuaternion &B) const; 
-	ndQuaternion operator- (const ndQuaternion &B) const; 
+	D_CORE_API ndQuaternion Normalize() const;
+	D_CORE_API ndQuaternion Scale(ndFloat32 scale) const;
+	D_CORE_API ndQuaternion Inverse () const; 
+	D_CORE_API ndQuaternion operator+ (const ndQuaternion &B) const; 
+	D_CORE_API ndQuaternion operator- (const ndQuaternion &B) const; 
 
 	D_CORE_API ndQuaternion operator* (const ndQuaternion &B) const;
 
@@ -53,46 +53,6 @@ class ndQuaternion: public ndVector
 	D_CORE_API ndQuaternion IntegrateOmega(const ndVector& omega, ndFloat32 timestep) const;
 };
 
-inline ndQuaternion::ndQuaternion()
-	:ndVector(ndFloat32 (0.0f), ndFloat32(0.0f), ndFloat32(0.0f), ndFloat32(1.0f))
-{
-}
-
-inline ndQuaternion::ndQuaternion(const ndVector& quat)
-	:ndVector(quat)
-{
-}
-
-inline ndQuaternion::ndQuaternion(ndFloat32 q0, ndFloat32 q1, ndFloat32 q2, ndFloat32 q3)
-	:ndVector(q0, q1, q2, q3)
-{
-	*this = Normalize();
-}
-
-inline ndQuaternion ndQuaternion::Inverse () const 
-{
-	return ndQuaternion (-m_x, -m_y, -m_z, m_w);
-}
-
-inline ndQuaternion ndQuaternion::operator+ (const ndQuaternion &q) const
-{
-	return ndVector::operator+(q);
-}
-
-inline ndQuaternion ndQuaternion::operator- (const ndQuaternion &q) const
-{
-	return ndVector::operator-(q);
-}
-
-inline ndQuaternion ndQuaternion::Normalize() const
-{
-	return ndVector::Normalize();
-}
-
-inline ndQuaternion ndQuaternion::Scale(ndFloat32 scale) const
-{
-	return ndVector::Scale(scale);
-}
 
 #endif
 

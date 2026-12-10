@@ -407,7 +407,7 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 		{
 			case ndMesh::m_cube:
 			{
-				xmlSaveAttribute(xmlNodePrimitveType, "size_xyz", ndTriplexReal(ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_x), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_x), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_z)));
+				xmlSaveAttribute(xmlNodePrimitveType, "size_xyz", ndTriplexReal(ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_x), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_y), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_z)));
 				break;
 			}
 
