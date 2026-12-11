@@ -496,6 +496,19 @@ void ndAssetEditor::ShowMainMenuBar()
 				}
 			}
 
+			if (ImGui::MenuItem("Export urda", ""))
+			{
+				char fileName[2048];
+				if (ndGetExportUrdaFileName(fileName, sizeof(fileName) - 1))
+				{
+					ndUsdImportExport loader(*m_renderer);
+					loader.m_mesh = m_mesh;
+
+					const ndString path(fileName);
+					loader.Export(m_currentPath, path);
+				}
+			}
+
 			ImGui::Separator();
 			if (ImGui::MenuItem("Exit", ""))
 			{

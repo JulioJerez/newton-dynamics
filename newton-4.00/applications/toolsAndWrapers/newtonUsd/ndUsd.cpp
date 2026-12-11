@@ -309,7 +309,7 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // ParticleField3DGaussianSplat | concrete | rendered | Next Vulkan / RT Gaussian carrier plus 26.08 fallbacks and validation |
 
 
-#if 0
+#if 1
 void Debug(const char* const)
 {
 }
