@@ -20,7 +20,21 @@ class ndUsdImportExport : public ndRenderMeshLoader
 	ndUsdImportExport(ndRender* const renderer);
 	
 	bool Import(const ndString& ndPath);
-	bool Export(const ndString& ndPath, const ndString& fbxOuputPath);
+	bool Export(const ndString& ndPath, const ndString& usdOuputPath);
+
+	private:
+	// export sericalization;
+	void WriteComment();
+	void WriteMetaData();
+	void WriteNodeMeta(const ndMesh* const node, const ndString& indent);
+	void WriteHierarchy(const ndMesh* const rootNode, const ndString& indent);
+	void BeginMeshNode(const ndMesh* const node, const ndString& indent);
+	void EndMeshNode(const ndMesh* const node, const ndString& indent);
+
+	
+	const char* GetNodeType(const ndMesh* const node) const;
+
+	FILE* m_file;
 };
 
 #endif

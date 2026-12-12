@@ -35,7 +35,7 @@ bool ndGetSaveFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("newton save file *.nd\0*.nd\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("newton save file *.nd\0*.nd\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -77,7 +77,7 @@ bool ndGetLoadFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("newton load file *.nd\0*.nd\0native xml *.xml\0*.xml\0All Files (*.*)\0*.*\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("newton load file *.nd\0*.nd\0native xml *.xml\0*.xml\0All Files (*.*)\0*.*\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -88,7 +88,6 @@ bool ndGetLoadFileName(char* const fileName, int maxSize)
 	if (state)
 	{
 		char* const ext = strrchr(fileName, '.');
-//		if (!ext)
 		if (!ext || strcmp(ext, ".nd"))
 		{
 			strcat(fileName, ".nd");
@@ -119,7 +118,7 @@ bool ndGetImportFbxFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Filmbox *.fbx\0*.fbx\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Filmbox *.fbx\0*.fbx\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -160,7 +159,7 @@ bool ndGetImportUrdfFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Unified Robot Description *.urdf\0*.urdf\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Unified Robot Description *.urdf\0*.urdf\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -201,7 +200,7 @@ bool ndGetImportUsdFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Universal Scene Description *.usd\0*.usda\0*.usdc\0*.usdz\0*.urdz\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Universal Scene Description *.usd\0*.usd\0*.usda\0*.usda\0*.usdc\0*.usdc\0*.usdz\0*.urdz\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -233,7 +232,7 @@ bool ndGetExportFbxFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Filmbox *.fbx\0*.fbx\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Filmbox *.fbx\0*.fbx\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -273,7 +272,7 @@ bool ndGetExportUrdaFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Unified Robot Description *.urda\0*.urda\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Unified Robot Description *.urda\0*.urda\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;

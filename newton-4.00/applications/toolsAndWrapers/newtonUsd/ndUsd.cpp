@@ -168,6 +168,34 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		return ndVector::m_zero;
 	}
 
+	ndMatrix GetMatrix(const PrimSpec* const spec, PropNameId id) const
+	{
+		const float* const q = spec->property_value(id)->as_matrix4f();
+		if (q)
+		{
+			ndMatrix matrix;
+			for (ndInt32 i = 0; i < 16; ++i)
+			{
+				matrix[i / 4][i & 3] = ndFloat32(q[i]);
+				return matrix;
+			}
+		}
+		else
+		{
+			const double* const qd = spec->property_value(id)->as_matrix4d();
+			if (qd)
+			{
+				ndMatrix matrix;
+				for (ndInt32 i = 0; i < 16; ++i)
+				{
+					matrix[i / 4][i & 3] = ndFloat32(qd[i]);
+				}
+				return matrix;
+			}
+		}
+		return ndGetIdentityMatrix();
+	}
+
 	ndMatrix m_cordinateRotation;
 	const Stage* m_stage;
 	ndString m_worldRootNode;
@@ -425,8 +453,30 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 	nameType.ToLower();
 
 	// skip un iteresting nodes
+	//TypeNameId id_Xform;
+	//TypeNameId id_Scope;
+	//TypeNameId id_Mesh;
+	//TypeNameId id_Points;
+	//TypeNameId id_BasisCurves;
+	//TypeNameId id_NurbsCurves;
+	//TypeNameId id_Sphere;
+	//TypeNameId id_Cube;
+	//TypeNameId id_Cylinder;
+	//TypeNameId id_Cone;
+	//TypeNameId id_Capsule;
+	//TypeNameId id_Camera;
+	//TypeNameId id_Material;
+	//TypeNameId id_Shader;
+	//TypeNameId id_SkelRoot;
+	//TypeNameId id_Skeleton;
+	//TypeNameId id_SkelAnimation;
+	//TypeNameId id_BlendShape;
+	//TypeNameId id_PointInstancer;
+	//TypeNameId id_GeomSubset;
+
 	const char* const keyword = nameType.GetStr();
-	bool test = !strcmp(keyword, "xform") ? true : false;
+	bool test = !strcmp(keyword, "") ? true : false;
+	test = test || !strcmp(keyword, "xform") ? true : false;
 	test = test || !strcmp(keyword, "mesh") ? true : false;
 	test = test || !strcmp(keyword, "cube") ? true : false;
 	test = test || !strcmp(keyword, "sphere") ? true : false;
@@ -447,17 +497,22 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			}
 		}
 
+		const ndString name(spec->name().c_str());
+		node->GetInfo()->SetName(name);
+
 		UsdPrim parent(prim.GetParent());
 		const PrimSpec* const parentSpec = parent.GetPrimSpec();
 		if (parentSpec)
 		{
+			const ndString xxx(parentSpec->name().c_str());
 			const ParcelContext::ndNode* const parentNode = Find(parentSpec);
-			ndAssert(parentNode);
+			if (!parentNode)
+			{
+				return true;
+			}
+			//ndAssert(parentNode);
 			parentNode->GetInfo()->AddChild(node->GetInfo());
 		}
-
-		const ndString name(spec->name().c_str());
-		node->GetInfo()->SetName(name);
 
 		bool m_hasRididBody = false;
 		bool m_hasCollission = false;
@@ -507,6 +562,10 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 					{
 						m_articulationRootNode = name;
 					}
+				}
+				else if (!strcmp(keyword, "ShadowAPI"))
+				{
+					// do nothing
 				}
 				else
 				{
@@ -590,6 +649,38 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				ndVector q(GetVector4(spec, slot.name_id));
 				rotation = ndQuaternion (q[1], q[2], q[3], q[0]);
 			}
+			else if (proName == "xformop:rotatexyz")
+			{
+				ndVector euler(GetVector3(spec, slot.name_id));
+				euler = euler.Scale(ndDegreeToRad);
+				ndMatrix matrix(ndPitchMatrix(euler.m_x)* ndYawMatrix(euler.m_y)* ndRollMatrix(euler.m_z));
+				rotation = matrix;
+			}
+			else if (proName == "xformop:rotateyxz")
+			{
+				ndVector euler(GetVector3(spec, slot.name_id));
+				euler = euler.Scale(ndDegreeToRad);
+				ndMatrix matrix(ndYawMatrix(euler.m_y) * ndPitchMatrix(euler.m_x) * ndRollMatrix(euler.m_z));
+				rotation = matrix;
+			}
+			else if (proName == "xformop:rotatezyx")
+			{
+				ndVector euler(GetVector3(spec, slot.name_id));
+				euler = euler.Scale(ndDegreeToRad);
+				ndMatrix matrix(ndRollMatrix(euler.m_z) * ndYawMatrix(euler.m_y)* ndPitchMatrix(euler.m_x));
+				rotation = matrix;
+			}
+			else if (proName == "xformop:transform")
+			{
+				ndMatrix matrix(GetMatrix(spec, slot.name_id));
+				ndAssert (matrix.TestOrthogonal());
+				rotation = matrix;
+				translation = matrix.m_posit;
+			}
+			else if (proName == "xformop:pivot")
+			{
+				ndAssert(0);
+			}
 			else if (proName == "xformoporder")
 			{
 				const StringArrayView& tokens = spec->property_value(slot.name_id)->as_token_array();
@@ -598,9 +689,15 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 					ndString opName((*tokens)[j].c_str());
 					opName.ToLower();
 				
-					if ((opName == "xformop:scale") ||
-						(opName == "xformop:orient") ||
-						(opName == "xformop:translate"))
+					if (opName.Find("xformop:") >= 0)
+						//(opName == "xformop:scale") ||
+						//(opName == "xformop:orient") ||
+						//(opName == "xformop:translate") ||
+						//(opName == "xformop:rotatexyz") ||
+						//(opName == "xformop:rotateyxz") ||
+						//(opName == "xformop:translate:pivot") ||
+						//(opName == "!invert!xformop:translate:pivot") ||
+						//(opName == "xformop:rotatezyx"))
 					{
 						// do nothing;
 					}
@@ -654,19 +751,40 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				}
 			}
 			else if (
+				(proName.Find("inputs:") == 0) ||
+				(proName.Find("omni:") == 0) ||
+				(proName.Find("primvars:") == 0) ||
+				(proName.Find("time:") == 0) ||
+				(proName.Find("location:") == 0) ||
+				(proName.Find("physics:") == 0) ||
+				//(proName == "physics:velocity") ||
+				//(proName == "physics:angularvelocity"))
+				//(proName == "location:north_orientation") ||
+				//(proName == "primvars:displaycolor") ||
+				//(proName == "primvars:donotcastshadows") ||
+				(proName == "year") ||
+				(proName == "color") ||
+				(proName == "intensity") ||
+				(proName == "radius") ||
 				(proName == "extent") ||
 				(proName == "velocity") ||
+				(proName == "endtod") ||
+				(proName == "latitude") ||
+				(proName == "longitude") ||
+				(proName == "starttod") ||
+				(proName == "dayofyear") ||
+				(proName == "timeofday") ||
+				(proName == "visibility") ||
+				(proName == "northorientation") ||
 				(proName == "doublesided") ||
-				(proName == "subdivisionscheme") ||
-				(proName == "physics:velocity") ||
-				(proName == "primvars:displaycolor") ||
-				(proName == "physics:angularvelocity"))
+				(proName == "subdivisionscheme"))
 			{
 				// skip these physics properites
 			}
 			else
 			{
-				ndAssert(0);
+				ndTrace(("%s\n", proName.GetStr()));
+				//ndAssert(0);
 			}
 		}
 
@@ -803,7 +921,8 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				instance->Serialize(&dynamicBody->m_shapeInstance);
 			}
 		}
-		else if (!strcmp(keyword, "xform"))
+		else if (!strcmp(keyword, "") ||
+				 !strcmp(keyword, "xform"))
 		{
 			// skip these nodes.
 		}
@@ -906,7 +1025,8 @@ bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 					m_collisionPairsFilter.Remove(pairKey);
 				}
 			}
-			else if (relName == "material:binding:physics")
+			else if ((relName == "material:binding") ||
+					 (relName == "material:binding:physics"))
 			{
 				// do nothing
 			}
