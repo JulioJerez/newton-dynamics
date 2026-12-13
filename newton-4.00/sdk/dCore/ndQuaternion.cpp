@@ -32,6 +32,47 @@ enum QUAT_INDEX
 };
 static QUAT_INDEX QIndex[] = { Y_INDEX, Z_INDEX, X_INDEX };
 
+ndQuaternion::ndQuaternion()
+	:ndVector(ndFloat32(0.0f), ndFloat32(0.0f), ndFloat32(0.0f), ndFloat32(1.0f))
+{
+}
+
+ndQuaternion::ndQuaternion(const ndVector& quat)
+	: ndVector(quat)
+{
+}
+
+ndQuaternion::ndQuaternion(ndFloat32 q0, ndFloat32 q1, ndFloat32 q2, ndFloat32 q3)
+	: ndVector(q0, q1, q2, q3)
+{
+	*this = Normalize();
+}
+
+ndQuaternion ndQuaternion::Inverse() const
+{
+	return ndQuaternion(-m_x, -m_y, -m_z, m_w);
+}
+
+ndQuaternion ndQuaternion::operator+ (const ndQuaternion& q) const
+{
+	return ndVector::operator+(q);
+}
+
+ndQuaternion ndQuaternion::operator- (const ndQuaternion& q) const
+{
+	return ndVector::operator-(q);
+}
+
+ndQuaternion ndQuaternion::Normalize() const
+{
+	return ndVector::Normalize();
+}
+
+ndQuaternion ndQuaternion::Scale(ndFloat32 scale) const
+{
+	return ndVector::Scale(scale);
+}
+
 ndQuaternion::ndQuaternion(const ndMatrix& matrix)
 {
 	ndFloat32 trace = matrix[0][0] + matrix[1][1] + matrix[2][2];
@@ -157,7 +198,7 @@ ndQuaternion ndQuaternion::IntegrateOmega(const ndVector& omega, ndFloat32 times
 	return result;
 }
 
-ndQuaternion ndQuaternion::Slerp (const ndQuaternion &q1, ndFloat32 t) const 
+ndQuaternion ndQuaternion::Slerp (const ndQuaternion &q, ndFloat32 t) const 
 {
 	auto Slerp = [this](const ndQuaternion& q1, const ndFloat32 dot, ndFloat32 param)
 	{
@@ -178,14 +219,14 @@ ndQuaternion ndQuaternion::Slerp (const ndQuaternion &q1, ndFloat32 t) const
 		return *this;
 	};
 
-	ndFloat32 dot = DotProduct(q1).GetScalar();
+	ndFloat32 dot = DotProduct(q).GetScalar();
 	if (dot >= ndFloat32(0.0f))
 	{
-		return Slerp(q1, dot, t);
+		return Slerp(q, dot, t);
 	}
 	else
 	{
-		const ndQuaternion q2(q1.Scale(ndFloat32 (-1.0f)));
+		const ndQuaternion q2(q.Scale(ndFloat32 (-1.0f)));
 		return Slerp(q2, -dot, t);
 	}
 }

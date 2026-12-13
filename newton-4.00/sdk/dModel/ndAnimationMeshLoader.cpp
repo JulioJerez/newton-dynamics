@@ -113,6 +113,7 @@ void ndAnimationMeshLoader::SetTranslationTracks(const ndString& boneName)
 // -roller
 // -spherical
 // -cylindrical
+// -doublehinge
 
 bool ndAnimationMeshLoader::ImportFbx(const ndString& fbxPathMeshName)
 {

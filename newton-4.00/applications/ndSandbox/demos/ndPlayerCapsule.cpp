@@ -622,7 +622,7 @@ static ndSharedPtr<ndBody> BuildCubePlanet(ndDemoEntityManager* const scene)
 
 			// get local space transform of the collision shape;
 			const ndShapeInstance& planetShape = planet->GetCollisionShape();
-			const ndShapeBox* const planetGeometry = ((ndShape*)planetShape.GetShape())->GetAsShapeBox();
+			const ndShapeBox* const planetGeometry = planetShape.GetShape()->GetAsShapeBox();
 			const ndMatrix planetMatrix(planetShape.GetGlobalMatrix());
 			
 			// iterate over each body on the surace that moved

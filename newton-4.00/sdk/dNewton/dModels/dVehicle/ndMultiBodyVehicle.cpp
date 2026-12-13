@@ -714,7 +714,7 @@ void ndMultiBodyVehicle::CalculateCrowndGear()
 			if (axle)
 			{
 				ndShapeInstance& instance = tireBody->GetCollisionShape();
-				ndShape* const shape = instance.GetShape();
+				ndShape* const shape = *instance.GetShape();
 				ndAssert(static_cast<ndShapeChamferCylinder*>(shape->GetAsShapeChamferCylinder()));
 				ndShapeInfo info(shape->GetShapeInfo());
 				tireRadios = instance.GetScale().m_y * info.m_chamferCylinder.m_radius + ndFloat32(0.5f) * info.m_chamferCylinder.m_height;
@@ -1456,7 +1456,7 @@ void ndMultiBodyVehicle::ApplyTireModel()
 	for (ndList<ndMultiBodyVehicleTireJoint*>::ndNode* node = m_tireList.GetFirst(); node; node = node->GetNext())
 	{
 		ndMultiBodyVehicleTireJoint* const tire = node->GetInfo();
-		ndAssert(((ndShape*)tire->GetBody0()->GetCollisionShape().GetShape())->GetAsShapeChamferCylinder());
+		ndAssert(tire->GetBody0()->GetCollisionShape().GetShape()->GetAsShapeChamferCylinder());
 
 		tire->m_lateralSlip = ndFloat32(0.0f);
 		tire->m_longitudinalSlip = ndFloat32(0.0f);

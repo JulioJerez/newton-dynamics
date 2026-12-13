@@ -26,7 +26,7 @@ ndIk6DofEffector::ndIk6DofEffector()
 	,m_linearDamper(ndFloat32(50.0f))
 	,m_linearMaxForce(D_LCP_MAX_VALUE)
 	,m_linearRegularizer(ndFloat32(5.0e-3f))
-	,m_rotationType(m_disabled)
+	,m_rotationType(m_shortestPath)
 	,m_controlDofOptions(0xff)
 {
 	m_maxDof = 6;
@@ -43,7 +43,7 @@ ndIk6DofEffector::ndIk6DofEffector(const ndMatrix& pinAndPivotChild, const ndMat
 	,m_linearDamper(ndFloat32(50.0f))
 	,m_linearMaxForce(D_LCP_MAX_VALUE)
 	,m_linearRegularizer(ndFloat32(5.0e-3f))
-	,m_rotationType(m_disabled)
+	,m_rotationType(m_shortestPath)
 	,m_controlDofOptions(0xff)
 {
 	SetSolverModel(m_jointkinematicCloseLoop);
@@ -51,6 +51,12 @@ ndIk6DofEffector::ndIk6DofEffector(const ndMatrix& pinAndPivotChild, const ndMat
 
 ndIk6DofEffector::~ndIk6DofEffector()
 {
+}
+
+ndSharedPtr<ndMeshJoint> ndIk6DofEffector::GetMeshJoint(const ndMesh* const owner) const
+{
+	ndMeshJointIk6DofEffector* const joint = new ndMeshJointIk6DofEffector(owner, this);
+	return ndSharedPtr<ndMeshJoint>(joint);
 }
 
 void ndIk6DofEffector::EnableAxisX(bool state)
@@ -100,17 +106,19 @@ ndMatrix ndIk6DofEffector::GetOffsetMatrix() const
 
 void ndIk6DofEffector::SetOffsetMatrix(const ndMatrix& matrix)
 {
+	m_body0->SetSleepState(false);
+	m_body1->SetSleepState(false);
 	m_targetFrame = matrix;
 }
 
-ndMatrix ndIk6DofEffector::GetEffectorMatrix() const
-{
-	ndMatrix matrix0;
-	ndMatrix matrix1;
-	ndJointBilateralConstraint::CalculateGlobalMatrix(matrix0, matrix1);
-	const ndMatrix matrix(matrix0 * matrix1.OrthoInverse());
-	return matrix;
-}
+//ndMatrix ndIk6DofEffector::GetEffectorMatrix() const
+//{
+//	ndMatrix matrix0;
+//	ndMatrix matrix1;
+//	ndJointBilateralConstraint::CalculateGlobalMatrix(matrix0, matrix1);
+//	const ndMatrix matrix(matrix0 * matrix1.OrthoInverse());
+//	return matrix;
+//}
 
 ndMatrix ndIk6DofEffector::CalculateGlobalBaseMatrix1() const
 {
@@ -185,6 +193,37 @@ void ndIk6DofEffector::DebugJoint(ndConstraintDebugCallback& debugCallback) cons
 	debugCallback.DrawPoint(targetFrame.m_posit, ndVector(1.0f, 1.0f, 0.0f, 0.0f), 8.0f);
 }
 
+void ndIk6DofEffector::UpdateParameters()
+{
+	//ndVector posit;
+	//ndVector veloc;
+	//ndMatrix matrix0;
+	//ndMatrix matrix1;
+	//
+	//CalculateGlobalMatrix(matrix0, matrix1);
+	//
+	//const ndMatrix& axisDir = matrix1;
+	//const ndVector omega0(m_body0->GetOmega());
+	//const ndVector omega1(m_body1->GetOmega());
+	//const ndVector veloc0(m_body0->GetVelocity());
+	//const ndVector veloc1(m_body1->GetVelocity());
+	//
+	//ndPointParam param;
+	//InitPointParam(param, matrix0.m_posit, matrix1.m_posit);
+	//for (ndInt32 i = 0; i < 3; ++i)
+	//{
+	//	const ndVector& pin = axisDir[i];
+	//	const ndVector r0CrossDir(param.m_r0.CrossProduct(pin));
+	//	const ndVector r1CrossDir(param.m_r1.CrossProduct(pin));
+	//	m_positParam[i] = (pin * param.m_posit0 - pin * param.m_posit1).AddHorizontal().GetScalar();
+	//	m_velocParam[i] = (pin * veloc0 + r0CrossDir * omega0 - pin * veloc1 - r1CrossDir * omega1).AddHorizontal().GetScalar();
+	//}
+	//
+	//const ndMatrix swivelMatrix(ndPitchMatrix(-m_swivelAngle) * CalculateSwivelFrame(matrix1));
+	//m_swivelAngleParam = CalculateAngle(matrix0[1], swivelMatrix[1], swivelMatrix[0]);
+	//m_swivelOmegaParam = (omega0 * swivelMatrix.m_front - omega1 * swivelMatrix.m_front).AddHorizontal().GetScalar();
+}
+
 void ndIk6DofEffector::SubmitShortestPathAxis(const ndMatrix& matrix0, const ndMatrix& matrix1, ndConstraintDescritor& desc)
 {
 	const ndQuaternion rotation(matrix0.OrthoInverse() * matrix1);
@@ -239,20 +278,20 @@ void ndIk6DofEffector::SubmitAngularAxis(const ndMatrix& matrix0, const ndMatrix
 		{
 			const ndMatrix matrix11(m_targetFrame * matrix1);
 			const ndVector& pin = matrix11.m_front;
-
+	
 			const ndFloat32 angle = CalculateAngle(matrix0[1], matrix11[1], matrix11[0]);
 			AddAngularRowJacobian(desc, pin, angle);
 			SetMassSpringDamperAcceleration(desc, m_angularRegularizer, m_angularSpring, m_angularDamper);
 			break;
 		}
-
+	
 		case m_shortestPath:
 		{
 			const ndMatrix matrix(m_targetFrame * matrix1);
 			SubmitShortestPathAxis(matrix0, matrix, desc);
 			break;
 		}
-
+	
 		case m_disabled:
 		default:;
 	}
@@ -285,3 +324,4 @@ void ndIk6DofEffector::JacobianDerivative(ndConstraintDescritor& desc)
 	SubmitLinearAxis(matrix0, matrix1, desc);
 	SubmitAngularAxis(matrix0, matrix1, desc);
 }
+

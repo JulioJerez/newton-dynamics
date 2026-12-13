@@ -508,7 +508,7 @@ void ndModelArticulation::Serialize(ndMesh* const meshRootNode) const
 						parentMesh = parentMesh->GetParent();
 					}
 
-					ndAssert(0);
+					//ndAssert(0);
 					//if (!parentMesh->GetName().CompareIgnoreCase(node->GetParent()->m_name))
 					//{
 					//	// this node has a surrogate parent,
@@ -619,7 +619,8 @@ ndMesh* ndModelArticulation::CreateDefaultMesh() const
 		{
 			const ndBodyKinematic* const body = node->m_body->GetAsBodyKinematic();
 			const ndShapeInstance& collisionShape = body->GetCollisionShape();
-			bool hasGeometry = (const_cast<ndShape*>(collisionShape.GetShape())->GetAsShapeNull()) ? false : true;
+			//bool hasGeometry = (const_cast<ndShape*>(collisionShape.GetShape())->GetAsShapeNull()) ? false : true;
+			bool hasGeometry = collisionShape.GetShape()->GetAsShapeNull() ? false : true;
 			ndMesh* const newMesh = hasGeometry ? new ndMesh(collisionShape) : new ndMesh();
 
 			ndMatrix matrix(node->m_body->GetMatrix());

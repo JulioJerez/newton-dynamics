@@ -36,11 +36,13 @@
 #include "ndShapeConvexPolygon.h"
 #include "ndShapeStaticProceduralMesh.h"
 
+#if defined(__clang__)
+	#pragma clang diagnostic push
+	#pragma clang diagnostic ignored "-Wglobal-constructors"
+#endif
+
 ndVector ndContactSolver::m_pruneUpDir(ndFloat32(0.0f), ndFloat32(0.0f), ndFloat32(1.0f), ndFloat32(0.0f));
 ndVector ndContactSolver::m_pruneSupportX(ndFloat32(1.0f), ndFloat32(0.0f), ndFloat32(0.0f), ndFloat32(0.0f));
-
-#define ND_MIN_DIST ndFloat32 (1.0e4f)
-#define ND_MIN_DIST2 (ND_MIN_DIST * ND_MIN_DIST)
 
 ndVector ndContactSolver::m_hullDirs[] =
 {
@@ -59,6 +61,14 @@ ndVector ndContactSolver::m_hullDirs[] =
 	ndVector(ndFloat32(0.000000f), ndFloat32(0.000000f), ndFloat32(1.000000f), ndFloat32(0.0f)),
 	ndVector(ndFloat32(0.000000f), ndFloat32(0.000000f), ndFloat32(-1.000000f), ndFloat32(0.0f)),
 };
+
+#if defined(__clang__)
+	#pragma clang diagnostic pop
+#endif
+
+#define ND_MIN_DIST ndFloat32 (1.0e4f)
+#define ND_MIN_DIST2 (ND_MIN_DIST * ND_MIN_DIST)
+
 
 ndInt32 ndContactSolver::m_rayCastSimplex[4][4] =
 {
@@ -449,7 +459,7 @@ ndBigVector ndContactSolver::ReduceLine(ndInt32& indexOut)
 
 	const ndFloat64 mag2 = dp.DotProduct(dp).GetScalar();
 	ndAssert(mag2 > ndFloat64(0.0f));
-	if (mag2 < ndFloat32(1.0e-24f)) 
+	if (mag2 < ndFloat64(1.0e-24f)) 
 	{
 		v = p0;
 		indexOut = 1;
@@ -490,7 +500,7 @@ ndBigVector ndContactSolver::ReduceTriangle(ndInt32& indexOut)
 
 	const ndFloat64 det = a00 * a11 - a01 * a01;
 	ndAssert(det >= ndFloat32(0.0f));
-	if (ndAbs(det) > ndFloat32(1.0e-16f)) 
+	if (ndAbs(det) > ndFloat64(1.0e-16f)) 
 	{
 		const ndFloat64 b0 = -e10.DotProduct(p0).GetScalar();
 		const ndFloat64 b1 = -e20.DotProduct(p0).GetScalar();
@@ -498,11 +508,11 @@ ndBigVector ndContactSolver::ReduceTriangle(ndInt32& indexOut)
 		const ndFloat64 u2 = b1 * a00 - a01 * b0;
 		const ndFloat64 u1 = b0 * a11 - a01 * b1;
 
-		if (u2 < ndFloat32(0.0f)) 
+		if (u2 < ndFloat64(0.0f)) 
 		{
 			// this looks funny but it is correct
 		}
-		else if (u1 < ndFloat32(0.0f)) 
+		else if (u1 < ndFloat64(0.0f)) 
 		{
 			m_hullSum[1] = m_hullSum[2];
 			m_hullDiff[1] = m_hullDiff[2];
@@ -659,6 +669,8 @@ ndInt32 ndContactSolver::CalculateClosestSimplex()
 				v = ReduceTetrahedrum (m_vertexIndex);
 				break;
 			}
+			default:
+				ndAssert(0);
 		}
 		index = m_vertexIndex;
 	}
@@ -667,12 +679,12 @@ ndInt32 ndContactSolver::CalculateClosestSimplex()
 	
 	ndInt32 iter = 0;
 	ndInt32 cycling = 0;
-	ndFloat64 minDist = ndFloat32 (1.0e20f);
-	ndFloat64 bestNormalDist = ndFloat32 (1.0e20f);
+	ndFloat64 minDist = ndFloat64 (1.0e20f);
+	ndFloat64 bestNormalDist = ndFloat64 (1.0e20f);
 	do 
 	{
 		ndFloat64 dist = v.DotProduct(v).GetScalar();
-		if (dist < ndFloat32 (1.0e-9f)) 
+		if (dist < ndFloat64 (1.0e-9f)) 
 		{
 			// very deep penetration, resolve with generic Minkowski solver
 			return -index; 
@@ -689,13 +701,14 @@ ndInt32 ndContactSolver::CalculateClosestSimplex()
 			return -index;
 		}
 	
-		const ndBigVector dir (v.Scale (-ndRsqrt(dist)));
-		ndAssert (dir.m_w == ndFloat32 (0.0f));
+		//const ndBigVector dir (v.Scale (-ndRsqrt(dist)));
+		const ndBigVector dir(v.Scale(-ndFloat64(1.0f) / sqrt(dist)));
+		ndAssert (dir.m_w == ndFloat64 (0.0f));
 		SupportVertex (dir, index);
 	
 		const ndBigVector w (m_hullDiff[index]);
 		const ndBigVector wv (w - v);
-		ndAssert (wv.m_w == ndFloat32 (0.0f));
+		ndAssert (wv.m_w == ndFloat64 (0.0f));
 		const ndFloat64 dist1 = dir.DotProduct(wv).GetScalar();
 		if (dist1 < ndFloat64 (1.0e-3f)) 
 		{
@@ -729,6 +742,8 @@ ndInt32 ndContactSolver::CalculateClosestSimplex()
 				v = ReduceTetrahedrum (index);
 				break;
 			}
+			default:
+				ndAssert(0);
 		}
 	
 		iter ++;
@@ -740,6 +755,11 @@ ndInt32 ndContactSolver::CalculateClosestSimplex()
 
 void ndContactSolver::CalculateContactFromFeacture(ndInt32 featureType)
 {
+	#if defined(__clang__)
+		#pragma clang diagnostic push
+		#pragma clang diagnostic ignored "-Wimplicit-fallthrough"
+	#endif
+
 	ndVector d;
 	ndVector s;
 	switch (featureType)
@@ -756,9 +776,7 @@ void ndContactSolver::CalculateContactFromFeacture(ndInt32 featureType)
 			const ndFloat64 a01 = e10.DotProduct(e20).GetScalar();
 
 			const ndFloat64 det = a00 * a11 - a01 * a01;
-			//ndAssert(det >= ndFloat32(0.0f));
-			// check against machine precision 
-			if (ndAbs(det) > ndFloat32(1.0e-16f))
+			if (ndAbs(det) > ndFloat64(1.0e-16f))
 			{
 				const ndFloat64 b0 = -e10.DotProduct(p0).GetScalar();
 				const ndFloat64 b1 = -e20.DotProduct(p0).GetScalar();
@@ -766,11 +784,11 @@ void ndContactSolver::CalculateContactFromFeacture(ndInt32 featureType)
 				const ndFloat64 u2 = b1 * a00 - a01 * b0;
 				const ndFloat64 u1 = b0 * a11 - a01 * b1;
 
-				if (u2 < ndFloat32(0.0f))
+				if (u2 < ndFloat64(0.0f))
 				{
 					// this looks funny but it is correct
 				}
-				else if (u1 < ndFloat32(0.0f))
+				else if (u1 < ndFloat64(0.0f))
 				{
 					m_hullSum[1] = m_hullSum[2];
 					m_hullDiff[1] = m_hullDiff[2];
@@ -801,8 +819,8 @@ void ndContactSolver::CalculateContactFromFeacture(ndInt32 featureType)
 				const ndBigVector dir ((a00 > a11) ? e10 : e20);
 				ndInt32 maxIndex = 0;
 				ndInt32 minIndex = 0;
-				ndFloat64 maxVal = ndFloat32(-1.0e20f);
-				ndFloat64 minVal = ndFloat32( 1.0e20f);
+				ndFloat64 maxVal = ndFloat64(-1.0e20f);
+				ndFloat64 minVal = ndFloat64( 1.0e20f);
 				for (ndInt32 i = 0; i < 3; ++i)
 				{
 					ndFloat64 val = dir.DotProduct(m_hullDiff[i]).GetScalar();
@@ -837,7 +855,7 @@ void ndContactSolver::CalculateContactFromFeacture(ndInt32 featureType)
 
 			const ndFloat64 mag2 = dp.DotProduct(dp).GetScalar();
 			ndAssert(mag2 > ndFloat64(0.0f));
-			if (mag2 < ndFloat32(1.0e-24f))
+			if (mag2 < ndFloat64(1.0e-24f))
 			{
 				s = m_hullSum[0];
 				d = m_hullDiff[0];
@@ -877,6 +895,10 @@ void ndContactSolver::CalculateContactFromFeacture(ndInt32 featureType)
 		}
 	}
 
+	#if defined(__clang__)
+		#pragma clang diagnostic pop
+	#endif
+
 	m_closestPoint0 = ndVector::m_half * (s + d);
 	m_closestPoint1 = ndVector::m_half * (s - d);
 	ndAssert(m_separatingVector.m_w == ndFloat32(0.0f));
@@ -896,7 +918,8 @@ ndInt32 ndContactSolver::ConvexPolygonToLineIntersection(const ndVector& normal,
 	// face line intersection
 	if (count2 == 2) 
 	{
-		ptr = (ndVector*)&shape2[0];
+		//ptr = (ndVector*)&shape2[0];
+		ptr = &shape2[0];
 		ndInt32 i0 = count1 - 1;
 		for (ndInt32 i1 = 0; i1 < count1; ++i1) 
 		{
@@ -1222,8 +1245,8 @@ ndInt32 ndContactSolver::Prune3dContacts(const ndMatrix& matrix, ndInt32 count, 
 		{
 			cluster = spliteStack.Pop();
 
-			const ndVector origin(cluster.m_sum.Scale(ndFloat32(1.0f) / (ndFloat32)cluster.m_count));
-			const ndVector variance2(cluster.m_sum2.Scale(ndFloat32(1.0f) / (ndFloat32)cluster.m_count) - origin * origin);
+			const ndVector origin(cluster.m_sum.Scale(ndFloat32(1.0f) / ndFloat32(cluster.m_count)));
+			const ndVector variance2(cluster.m_sum2.Scale(ndFloat32(1.0f) / ndFloat32(cluster.m_count)) - origin * origin);
 			ndFloat32 maxVariance2 = ndMax(ndMax(variance2.m_x, variance2.m_y), variance2.m_z);
 
 			if ((cluster.m_count <= clusterSize) || (maxVariance2 < ndFloat32(1.e-4f)))
@@ -1644,7 +1667,7 @@ ndInt32 ndContactSolver::Prune2dContacts(ndFixSizeArray<ndVector, D_MAX_CONTATCS
 		ndInt32 hullIndex = ndInt32(hull->m_point2d.m_w);
 		buffer.PushBack(contactArray[hullIndex]);
 
-#ifdef _DEBUG
+#if defined (_DEBUG) && !(defined (D_DISABLE_ASSERT) || defined(__clang__) || defined(__GNUC__))
 		ndVector e1(hull->m_point2d - hull->m_next->m_point2d);
 		ndVector e0(hull->m_next->m_next->m_point2d - hull->m_next->m_point2d);
 		ndFloat32 n = e0.m_x * e1.m_y - e0.m_y * e1.m_x;
@@ -1709,7 +1732,7 @@ ndInt32 ndContactSolver::PruneContacts(ndInt32 count, ndInt32 maxCount) const
 	{
 		origin += contactArray[i].m_point;
 	}
-	ndVector scale(ndFloat32(1.0f) / (ndFloat32)count);
+	ndVector scale(ndFloat32(1.0f) / ndFloat32(count));
 	origin = origin * scale;
 	origin.m_w = ndFloat32(1.0f);
 
@@ -1820,13 +1843,13 @@ ndFloat32 ndContactSolver::RayCast(const ndVector& localP0, const ndVector& loca
 	{
 		ndInt32 iter = 0;
 		ndInt32 cycling = 0;
-		ndFloat64 minDist = ndFloat32(1.0e20f);
+		ndFloat64 minDist = ndFloat64(1.0e20f);
 
 		do 
 		{
 			ndAssert(v.m_w == ndFloat32(0.0f));
 			const ndFloat64 distance = v.DotProduct(v).GetScalar();
-			if (distance < ndFloat32(1.0e-9f)) 
+			if (distance < ndFloat64(1.0e-9f)) 
 			{
 				index = -1;
 				break;
@@ -1844,14 +1867,15 @@ ndFloat32 ndContactSolver::RayCast(const ndVector& localP0, const ndVector& loca
 				break;
 			}
 
-			ndVector dir(v.Scale(-ndRsqrt(ndFloat32(distance))));
+			//ndVector dir(v.Scale(-ndRsqrt(distance)));
+			const ndVector dir(v.Scale(-ndFloat64(1.0f) / sqrt(distance)));
 			ndAssert(dir.m_w == ndFloat32(0.0f));
 			m_hullDiff[index] = shape->SupportVertex(dir) - point;
 			const ndBigVector w(m_hullDiff[index]);
 			const ndVector wv(w - v);
 			ndAssert(wv.m_w == ndFloat32(0.0f));
 			const ndFloat32 distance1 = dir.DotProduct(wv).GetScalar();
-			if (distance1 < ndFloat64(1.0e-3f)) 
+			if (distance1 < ndFloat32(1.0e-3f)) 
 			{
 				normal = dir;
 				break;
@@ -1877,6 +1901,9 @@ ndFloat32 ndContactSolver::RayCast(const ndVector& localP0, const ndVector& loca
 					v = ReduceTetrahedrum(index);
 					break;
 				}
+
+				default:
+					ndAssert(0);
 			}
 
 			iter++;
@@ -1946,6 +1973,8 @@ ndFloat32 ndContactSolver::RayCast(const ndVector& localP0, const ndVector& loca
 					v = ReduceTetrahedrum(index);
 					break;
 				}
+				default:;
+					//ndAssert(0);
 			}
 		}
 	} while (index >= 0);
@@ -1963,7 +1992,7 @@ ndFloat32 ndContactSolver::RayCast(const ndVector& localP0, const ndVector& loca
 
 inline ndMinkFace* ndContactSolver::NewFace()
 {
-	ndMinkFace* face = (ndMinkFace*)m_freeFace;
+	ndMinkFace* face = reinterpret_cast<ndMinkFace*>(m_freeFace);
 	if (m_freeFace) 
 	{
 		m_freeFace = m_freeFace->m_next;
@@ -2017,7 +2046,7 @@ inline void ndContactSolver::PushFace(ndMinkFace* const face)
 
 inline void ndContactSolver::DeleteFace(ndMinkFace* const face)
 {
-	dgFaceFreeList* const freeFace = (dgFaceFreeList*)face;
+	dgFaceFreeList* const freeFace = reinterpret_cast<dgFaceFreeList*>(face);
 	freeFace->m_next = m_freeFace;
 	m_freeFace = freeFace;
 }
@@ -2174,7 +2203,7 @@ ndInt32 ndContactSolver::CalculateIntersectingPlane(ndInt32 count)
 			ndSwap(m_hullDiff[1], m_hullDiff[2]);
 		}
 
-		#ifdef _DEBUG
+		#if defined (_DEBUG) && !(defined (D_DISABLE_ASSERT) || defined(__clang__) || defined(__GNUC__))
 		{
 			ndVector f0(m_hullDiff[1] - m_hullDiff[0]);
 			ndVector f1(m_hullDiff[2] - m_hullDiff[0]);
@@ -2428,8 +2457,8 @@ bool ndContactSolver::CalculateClosestPoints()
 ndInt32 ndContactSolver::CalculateContactsDiscrete()
 {
 	ndInt32 count = 0;
-	ndShape* const shape0 = m_instance0.GetShape();
-	ndShape* const shape1 = m_instance1.GetShape();
+	ndShape* const shape0 = *m_instance0.GetShape();
+	ndShape* const shape1 = *m_instance1.GetShape();
 	if (!(shape0->GetAsShapeNull() || shape1->GetAsShapeNull()))
 	{
 		if (shape0->GetAsShapeCompound() || shape1->GetAsShapeCompound())
@@ -2638,8 +2667,8 @@ ndInt32 ndContactSolver::ConvexToConvexContactsDiscrete()
 
 ndInt32 ndContactSolver::CompoundContactsDiscrete()
 {
-	ndShape* const shape0 = m_instance0.GetShape();
-	ndShape* const shape1 = m_instance1.GetShape();
+	ndShape* const shape0 = *m_instance0.GetShape();
+	ndShape* const shape1 = *m_instance1.GetShape();
 	if (!shape1->GetAsShapeCompound())
 	{
 		ndAssert(shape0->GetAsShapeCompound());
@@ -3085,16 +3114,14 @@ ndInt32 ndContactSolver::CompoundToShapeStaticBvhContactsDiscrete()
 	const ndMatrix& compoundMatrix = compoundInstance->GetGlobalMatrix();
 	ndBoxBoxDistance2 data(compoundMatrix, treeMatrix);
 
-	ndVector bvhp0;
-	ndVector bvhp1;
-	bvhTreeCollision->GetNodeAabb(bvhTreeCollision->GetRootNode(), bvhp0, bvhp1);
-	const ndVector bvhSize((bvhp1 - bvhp0) * ndVector::m_half);
-	const ndVector bvhOrigin((bvhp1 + bvhp0) * ndVector::m_half);
+	ndVector outerBvhp0;
+	ndVector outerBvhp1;
+	bvhTreeCollision->GetNodeAabb(bvhTreeCollision->GetRootNode(), outerBvhp0, outerBvhp1);
+	const ndVector outerBvhSize((outerBvhp1 - outerBvhp0) * ndVector::m_half);
+	const ndVector outerBvhOrigin((outerBvhp1 + outerBvhp0) * ndVector::m_half);
 	const ndVector treeScale(bvhTreeInstance->GetScale());
 
-	//ndInt32 stack = 1;
 	ndInt32 contactCount = 0;
-	//ndStackBvhStackEntry stackPool[2 * D_COMPOUND_STACK_DEPTH];
 	ndFixSizeArray<ndStackBvhStackEntry, 2 * D_COMPOUND_STACK_DEPTH> stackPool;
 
 	auto InsertNode = [&data, &stackPool, bvhTreeCollision](
@@ -3128,7 +3155,7 @@ ndInt32 ndContactSolver::CompoundToShapeStaticBvhContactsDiscrete()
 	};
 
 	stackPool.PushBack(ndStackBvhStackEntry(compoundShape->m_root, bvhTreeCollision->GetRootNode(), 0, 
-		data.CalculateDistance2(compoundShape->m_root->m_origin, compoundShape->m_root->m_size, bvhOrigin, bvhSize)));
+		data.CalculateDistance2(compoundShape->m_root->m_origin, compoundShape->m_root->m_size, outerBvhOrigin, outerBvhSize)));
 
 	ndFloat32 closestDist2 = (stackPool[0].m_dist2 > ndFloat32(0.0f)) ? stackPool[0].m_dist2 : ndFloat32(1.0e10f);
 	while (stackPool.GetCount())
@@ -3805,7 +3832,7 @@ ndInt32 ndContactSolver::CalculatePolySoupToHullContactsContinue(ndPolygonMeshDe
 	ndContactPoint* const contactOut = m_contactBuffer;
 
 	ndPolygonMeshDesc::ndStaticMeshFaceQuery& query = *data.m_staticMeshQuery;
-	ndInt32* const indexArray = (ndInt32*)&query.m_faceVertexIndex[0];
+	ndInt32* const indexArray = &query.m_faceVertexIndex[0];
 	data.SortFaceArray();
 
 	ndVector closestPoint0(ndVector::m_zero);
@@ -3961,11 +3988,11 @@ void ndContactSolver::CalculateClosestPoints(const ndMatrix& matrixA, const ndMa
 	ndContact contact;
 	ndContactPoint contactBuffer[D_MAX_CONTATCS];
 
-	ndShape* const shapeA = m_instance0.GetShape();
+	ndShape* const shapeA = *m_instance0.GetShape();
 	ndAssert(shapeA);
 	m_instance0.SetGlobalMatrix(m_instance0.GetLocalMatrix() * matrixA);
 
-	ndShape* const shapeB = m_instance1.GetShape();
+	ndShape* const shapeB = *m_instance1.GetShape();
 	ndAssert(shapeB);
 	m_instance1.SetGlobalMatrix(m_instance1.GetLocalMatrix() * matrixB);
 
@@ -4013,11 +4040,11 @@ void ndContactSolver::CalculateContacts(
 	ndContact contact;
 	ndContactPoint contactBuffer[D_MAX_CONTATCS];
 
-	ndShape* const shapeA = m_instance0.GetShape();
+	ndShape* const shapeA = *m_instance0.GetShape();
 	ndAssert(shapeA);
 	m_instance0.SetGlobalMatrix(m_instance0.GetLocalMatrix() * matrixA);
 
-	ndShape* const shapeB = m_instance1.GetShape();
+	ndShape* const shapeB = *m_instance1.GetShape();
 	ndAssert(shapeB);
 	m_instance1.SetGlobalMatrix(m_instance1.GetLocalMatrix() * matrixB);
 
@@ -4074,11 +4101,11 @@ bool ndContactSolver::CollisionTest(
 	ndContact contact;
 	ndContactPoint contactBuffer[D_MAX_CONTATCS];
 
-	ndShape* const shapeA = m_instance0.GetShape();
+	ndShape* const shapeA = *m_instance0.GetShape();
 	ndAssert(shapeA);
 	m_instance0.SetGlobalMatrix(m_instance0.GetLocalMatrix() * matrixA);
 
-	ndShape* const shapeB = m_instance1.GetShape();
+	ndShape* const shapeB = *m_instance1.GetShape();
 	ndAssert(shapeB);
 	m_instance1.SetGlobalMatrix(m_instance1.GetLocalMatrix() * matrixB);
 

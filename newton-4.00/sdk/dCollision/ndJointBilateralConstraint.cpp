@@ -28,7 +28,16 @@
 #define D_VEL_DAMP			 ndFloat32(100.0f)
 #define D_POS_DAMP			 ndFloat32(1500.0f)
 
+#if defined(__clang__)
+	#pragma clang diagnostic push
+	#pragma clang diagnostic ignored "-Wglobal-constructors"
+#endif
+
 ndVector ndJointBilateralConstraint::m_arrowDebugColor(ndFloat32(1.0f), ndFloat32(1.0f), ndFloat32(0.0f), ndFloat32(1.0f));
+
+#if defined(__clang__)
+	#pragma clang diagnostic pop
+#endif
 
 ndJointBilateralConstraint::ndJointBilateralConstraint()
 	:ndConstraint()
@@ -42,7 +51,6 @@ ndJointBilateralConstraint::ndJointBilateralConstraint()
 	m_mark0 = 0;
 	m_mark1 = 0;
 	m_maxDof = 0;
-	//m_hitLimits = 0;
 	m_rowIsMotor = 0;
 	m_isInSkeleton = 0;
 	m_enableCollision = 0;
@@ -75,7 +83,6 @@ ndJointBilateralConstraint::ndJointBilateralConstraint(ndInt32 maxDof, ndBodyKin
 
 	m_mark0 = 0;
 	m_mark1	= 0;
-	//m_hitLimits = 0;
 	m_rowIsMotor = 0;
 	m_isInSkeleton = 0;
 	m_enableCollision = 0;
@@ -115,7 +122,6 @@ ndJointBilateralConstraint::ndJointBilateralConstraint(ndInt32 maxDof, ndBodyKin
 
 	m_mark0 = 0;
 	m_mark1 = 0;
-	//m_hitLimits = 0;
 	m_rowIsMotor = 0;
 	m_isInSkeleton = 0;
 	m_enableCollision = 0;
@@ -143,7 +149,6 @@ ndJointBilateralConstraint::ndJointBilateralConstraint(const ndJointBilateralCon
 
 	m_mark0 = 0;
 	m_mark1 = 0;
-	//m_hitLimits = 0;
 	m_rowIsMotor = 0;
 	m_isInSkeleton = 0;
 	m_enableCollision = 0;
@@ -345,7 +350,6 @@ bool ndJointBilateralConstraint::GetJointHitLimits() const
 {
 	ndAssert(0);
 	return false;
-	//return m_hitLimits ? true : false;
 }
 
 ndJointList::ndNode* ndJointBilateralConstraint::GetSceneNode() const

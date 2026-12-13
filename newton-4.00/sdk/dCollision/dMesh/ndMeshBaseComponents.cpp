@@ -92,7 +92,7 @@ bool ndMeshCollisionShapeNull::operator==(const ndMeshCollisionShape& other) con
 	return test;
 }
 
-void ndMeshCollisionShapeNull::ApplyScale(ndFloat32)
+void ndMeshCollisionShapeNull::ApplyTransform(const ndMatrix&)
 {
 }
 
@@ -132,15 +132,16 @@ bool ndMeshCollisionShapeSphere::operator==(const ndMeshCollisionShape& other) c
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeSphere* const otherShape = (ndMeshCollisionShapeSphere*)&other;
+		const ndMeshCollisionShapeSphere* const otherShape = static_cast<const ndMeshCollisionShapeSphere*>(&other);
 		test = test && (m_radius == otherShape->m_radius);
 	}
 	return test;
 }
 
-void ndMeshCollisionShapeSphere::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeSphere::ApplyTransform(const ndMatrix& matrix)
 {
-	m_radius *= scale;
+	ndVector size(matrix.RotateVector(ndVector(m_radius, m_radius, m_radius, ndFloat32(0.0f))));
+	m_radius = size.m_x;
 }
 
 void ndMeshCollisionShapeSphere::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -183,7 +184,7 @@ bool ndMeshCollisionShapeBox::operator==(const ndMeshCollisionShape& other) cons
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeBox* const otherShape = (ndMeshCollisionShapeBox*)&other;
+		const ndMeshCollisionShapeBox* const otherShape = static_cast<const ndMeshCollisionShapeBox*>(&other);
 		test = test && (m_x == otherShape->m_x);
 		test = test && (m_y == otherShape->m_y);
 		test = test && (m_z == otherShape->m_z);
@@ -191,11 +192,12 @@ bool ndMeshCollisionShapeBox::operator==(const ndMeshCollisionShape& other) cons
 	return test;
 }
 
-void ndMeshCollisionShapeBox::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeBox::ApplyTransform(const ndMatrix& matrix)
 {
-	m_x *= scale;
-	m_y *= scale;
-	m_z *= scale;
+	ndVector size(matrix.RotateVector(ndVector(m_x, m_y, m_z, ndFloat32(0.0f))));
+	m_x = size.m_x;
+	m_y = size.m_y;
+	m_z = size.m_z;
 }
 
 void ndMeshCollisionShapeBox::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -242,7 +244,7 @@ bool ndMeshCollisionShapeCapsule::operator==(const ndMeshCollisionShape& other) 
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeCapsule* const otherShape = (ndMeshCollisionShapeCapsule*)&other;
+		const ndMeshCollisionShapeCapsule* const otherShape = static_cast<const ndMeshCollisionShapeCapsule*>(&other);
 		test = test && (m_height == otherShape->m_height);
 		test = test && (m_radius0 == otherShape->m_radius0);
 		test = test && (m_radius1 == otherShape->m_radius1);
@@ -250,11 +252,13 @@ bool ndMeshCollisionShapeCapsule::operator==(const ndMeshCollisionShape& other) 
 	return test;
 }
 
-void ndMeshCollisionShapeCapsule::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeCapsule::ApplyTransform(const ndMatrix& matrix)
 {
-	m_radius0 *= scale;
-	m_radius1 *= scale;
-	m_height *= scale;
+	ndVector size0(matrix.RotateVector(ndVector(m_radius0, m_height, ndFloat32(0.0f), ndFloat32(0.0f))));
+	ndVector size1(matrix.RotateVector(ndVector(m_radius1, m_height, ndFloat32(0.0f), ndFloat32(0.0f))));
+	m_radius0 *= size0.m_x;
+	m_radius1 *= size1.m_x;
+	m_height *= size0.m_y;
 }
 
 void ndMeshCollisionShapeCapsule::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -301,7 +305,7 @@ bool ndMeshCollisionShapeCylinder::operator==(const ndMeshCollisionShape& other)
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeCylinder* const otherShape = (ndMeshCollisionShapeCylinder*)&other;
+		const ndMeshCollisionShapeCylinder* const otherShape = static_cast<const ndMeshCollisionShapeCylinder*>(&other);
 		test = test && (m_height == otherShape->m_height);
 		test = test && (m_radius0 == otherShape->m_radius0);
 		test = test && (m_radius1 == otherShape->m_radius1);
@@ -309,11 +313,16 @@ bool ndMeshCollisionShapeCylinder::operator==(const ndMeshCollisionShape& other)
 	return test;
 }
 
-void ndMeshCollisionShapeCylinder::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeCylinder::ApplyTransform(const ndMatrix& matrix)
 {
-	m_radius0 *= scale;
-	m_radius1 *= scale;
-	m_height *= scale;
+	//m_radius0 *= scale;
+	//m_radius1 *= scale;
+	//m_height *= scale;
+	ndVector size0(matrix.RotateVector(ndVector(m_radius0, m_height, ndFloat32(0.0f), ndFloat32(0.0f))));
+	ndVector size1(matrix.RotateVector(ndVector(m_radius1, m_height, ndFloat32(0.0f), ndFloat32(0.0f))));
+	m_radius0 *= size0.m_x;
+	m_radius1 *= size1.m_x;
+	m_height *= size0.m_y;
 }
 
 void ndMeshCollisionShapeCylinder::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -359,17 +368,20 @@ bool ndMeshCollisionShapeChamferCylinder::operator==(const ndMeshCollisionShape&
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeChamferCylinder* const otherShape = (ndMeshCollisionShapeChamferCylinder*)&other;
+		const ndMeshCollisionShapeChamferCylinder* const otherShape = static_cast<const ndMeshCollisionShapeChamferCylinder*>(&other);
 		test = test && (m_height == otherShape->m_height);
 		test = test && (m_radius == otherShape->m_radius);
 	}
 	return test;
 }
 
-void ndMeshCollisionShapeChamferCylinder::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeChamferCylinder::ApplyTransform(const ndMatrix& matrix)
 {
-	m_height *= scale;
-	m_radius *= scale;
+	//m_height *= scale;
+	//m_radius *= scale;
+	ndVector size(matrix.RotateVector(ndVector(m_height, m_radius, ndFloat32(0.0f), ndFloat32(0.0f))));
+	m_height *= size.m_x;
+	m_radius *= size.m_y;
 }
 
 void ndMeshCollisionShapeChamferCylinder::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -412,8 +424,9 @@ bool ndMeshCollisionShapeWheel::operator==(const ndMeshCollisionShape& other) co
 	return test;
 }
 
-void ndMeshCollisionShapeWheel::ApplyScale(ndFloat32)
+void ndMeshCollisionShapeWheel::ApplyTransform(const ndMatrix&)
 {
+	ndAssert(0);
 }
 
 void ndMeshCollisionShapeWheel::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -460,7 +473,7 @@ bool ndMeshCollisionShapeConvexHull::operator==(const ndMeshCollisionShape& othe
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeConvexHull* const otherShape = (ndMeshCollisionShapeConvexHull*)&other;
+		const ndMeshCollisionShapeConvexHull* const otherShape = static_cast<const ndMeshCollisionShapeConvexHull*>(&other);
 		test = test && (m_tolarence == otherShape->m_tolarence);
 		test = test && (m_maxPointCount == otherShape->m_maxPointCount);
 		for (ndInt32 i = 0; test && (i < m_points.GetCount()); ++i)
@@ -473,13 +486,14 @@ bool ndMeshCollisionShapeConvexHull::operator==(const ndMeshCollisionShape& othe
 	return test;
 }
 
-void ndMeshCollisionShapeConvexHull::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeConvexHull::ApplyTransform(const ndMatrix& matrix)
 {
-	for (ndInt32 i = 0; i < m_points.GetCount(); ++i)
-	{
-		m_points[i] = m_points[i].Scale(scale);
-		m_points[i].m_w = ndFloat32(1.0f);
-	}
+	ndAssert(0);
+	//for (ndInt32 i = 0; i < m_points.GetCount(); ++i)
+	//{
+	//	m_points[i] = m_points[i].Scale(scale);
+	//	m_points[i].m_w = ndFloat32(1.0f);
+	//}
 }
 
 void ndMeshCollisionShapeConvexHull::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -554,15 +568,17 @@ bool ndMeshCollisionShapeTree::operator==(const ndMeshCollisionShape& other) con
 	return test;
 }
 
-//void ndMeshCollisionShapeTree::ApplyScale(ndFloat32 scale)
-void ndMeshCollisionShapeTree::ApplyScale(ndFloat32 )
+void ndMeshCollisionShapeTree::ApplyTransform(const ndMatrix& matrix)
 {
-	ndAssert(0);
-	//for (ndInt32 i = 0; i < m_points.GetCount(); ++i)
-	//{
-	//	m_points[i] = m_points[i].Scale(scale);
-	//	m_points[i].m_w = ndFloat32(1.0f);
-	//}
+	// only uniform scale is allow.
+	ndAssert(ndAbs(matrix[0][0] - matrix[1][1]) < ndFloat32(1.0e-5f));
+	ndAssert(ndAbs(matrix[0][0] - matrix[2][2]) < ndFloat32(1.0e-5f));
+	ndAssert(ndAbs(matrix[0][1]) < ndFloat32(1.0e-5f));
+	ndAssert(ndAbs(matrix[0][2]) < ndFloat32(1.0e-5f));
+	
+	ndShapeStatic_bvh mesh(m_points, m_indices, m_nodes);
+	mesh.ApplyScale(matrix[0][0]);
+	mesh.Serialize(m_points, m_indices, m_nodes);
 }
 
 void ndMeshCollisionShapeTree::SerializeToXml(nd::TiXmlElement* const parent) const
@@ -575,7 +591,7 @@ void ndMeshCollisionShapeTree::SerializeToXml(nd::TiXmlElement* const parent) co
 		ndNodesList(const ndArray<ndAabbPolygonSoup::ndNode>& nodes)
 			:ndArray<ndInt32>()
 		{
-			m_array = (ndInt32*)&nodes[0];
+			m_array = reinterpret_cast<ndInt32*>(const_cast<ndAabbPolygonSoup::ndNode*>(&nodes[0]));
 			m_size = ndInt64(nodes.GetCount() * sizeof(ndAabbPolygonSoup::ndNode) / sizeof(ndInt32));
 		}
 
@@ -605,7 +621,7 @@ void ndMeshCollisionShapeTree::DeserializeFromXml(const nd::TiXmlElement* const 
 	for (ndInt32 i = 0; i < nodesCount; ++i)
 	{
 		ndAabbPolygonSoup::ndNode data;
-		ndInt32* const ptr = (ndInt32*)&data;
+		ndInt32* const ptr = reinterpret_cast<ndInt32*>(&data);
 		for (ndInt32 j = 0; j < nodesSize; ++j)
 		{
 			ptr[j] = nodes[i * nodesSize + j];
@@ -646,7 +662,7 @@ bool ndMeshCollisionShapeCompound::operator==(const ndMeshCollisionShape& other)
 	bool test = ndMeshCollisionShape::operator==(other);
 	if (test)
 	{
-		const ndMeshCollisionShapeCompound* const otherShape = (ndMeshCollisionShapeCompound*)&other;
+		const ndMeshCollisionShapeCompound* const otherShape = static_cast<const ndMeshCollisionShapeCompound*>(&other);
 		test = test && (m_subShapes.GetCount() == otherShape->m_subShapes.GetCount());
 		ndList<ndSharedPtr<ndMeshShapeInstance>>::ndNode* selftNode = m_subShapes.GetFirst();
 		for (ndList<ndSharedPtr<ndMeshShapeInstance>>::ndNode* node = otherShape->m_subShapes.GetFirst(); node; node = node->GetNext())
@@ -660,21 +676,22 @@ bool ndMeshCollisionShapeCompound::operator==(const ndMeshCollisionShape& other)
 	return test;
 }
 
-void ndMeshCollisionShapeCompound::ApplyScale(ndFloat32 scale)
+void ndMeshCollisionShapeCompound::ApplyTransform(const ndMatrix& matrix)
 {
-	ndShapeCompound* const compoundShape = new ndShapeCompound();
-	compoundShape->BeginAddRemove();
-	ndMatrix scaleMatrix(ndGetIdentityMatrix());
-	scaleMatrix[0][0] = scale;
-	scaleMatrix[1][1] = scale;
-	scaleMatrix[2][2] = scale;
-	for (ndList<ndSharedPtr<ndMeshShapeInstance>>::ndNode* node = m_subShapes.GetFirst(); node; node = node->GetNext())
-	{
-		ndSharedPtr<ndMeshShapeInstance>& subMeshInstancePtr = node->GetInfo();
-		ndMeshShapeInstance* const subMeshInstance = *subMeshInstancePtr;
-		subMeshInstance->ApplyScale(scaleMatrix);
-	}
-	compoundShape->EndAddRemove();
+	ndAssert(0);
+	//ndShapeCompound* const compoundShape = new ndShapeCompound();
+	//compoundShape->BeginAddRemove();
+	//ndMatrix scaleMatrix(ndGetIdentityMatrix());
+	//scaleMatrix[0][0] = scale;
+	//scaleMatrix[1][1] = scale;
+	//scaleMatrix[2][2] = scale;
+	//for (ndList<ndSharedPtr<ndMeshShapeInstance>>::ndNode* node = m_subShapes.GetFirst(); node; node = node->GetNext())
+	//{
+	//	ndSharedPtr<ndMeshShapeInstance>& subMeshInstancePtr = node->GetInfo();
+	//	ndMeshShapeInstance* const subMeshInstance = *subMeshInstancePtr;
+	//	subMeshInstance->ApplyScale(scaleMatrix);
+	//}
+	//compoundShape->EndAddRemove();
 }
 
 ndShape* ndMeshCollisionShapeCompound::CreateObject() const
@@ -711,7 +728,7 @@ void ndMeshCollisionShapeCompound::DeserializeFromXml(const nd::TiXmlElement* co
 	for (const nd::TiXmlNode* node = parent->FirstChild("collisionInstance"); node; node = node->NextSibling("collisionInstance"))
 	{
 		ndSharedPtr<ndMeshShapeInstance> instance(new ndMeshShapeInstance);
-		instance->DeserializeFromXml((nd::TiXmlElement*)node);
+		instance->DeserializeFromXml(static_cast<const nd::TiXmlElement*>(node));
 		m_subShapes.Append(instance);
 	}
 }
@@ -769,27 +786,32 @@ bool ndMeshShapeInstance::operator == (const ndMeshShapeInstance& other) const
 	return test;
 }
 
-void ndMeshShapeInstance::ApplyScale(const ndMatrix& scaleMatrix)
+//void ndMeshShapeInstance::ApplyScale(const ndMatrix& scaleMatrix)
+void ndMeshShapeInstance::ApplyTransform(const ndMatrix& transform)
 {
 	ndMatrix scale(ndGetIdentityMatrix());
 	scale[0][0] = m_scale[0];
 	scale[1][1] = m_scale[1];
 	scale[2][2] = m_scale[2];
 
-	const ndMatrix matrix(m_alignmentMatrix * scale * m_localMatrix * scaleMatrix);
-
+	const ndMatrix matrix(m_alignmentMatrix * scale * m_localMatrix * transform);
+	
 	ndVector localScale;
 	ndMatrix stretchAxis;
 	matrix.PolarDecomposition(m_localMatrix, localScale, stretchAxis);
 	if (stretchAxis.TestIdentity())
 	{
-		m_shape->ApplyScale(localScale[0]);
+		scale[0][0] = localScale[0];
+		scale[1][1] = localScale[1];
+		scale[2][2] = localScale[2];
+		ndMatrix shapeMatrix(m_alignmentMatrix * scale);
+		m_shape->ApplyTransform(shapeMatrix);
 		m_scale = ndVector::m_one & ndVector::m_triplexMask;
 	}
 	else
 	{
-		m_scale = localScale & ndVector::m_triplexMask;
 		m_alignmentMatrix = stretchAxis;
+		m_scale = localScale & ndVector::m_triplexMask;
 	}
 }
 
@@ -816,7 +838,7 @@ void ndMeshShapeInstance::DeserializeFromXml(const nd::TiXmlElement* const paren
 		m_collidable = xmlGetInt(parent, "collidable") ? true : false;
 	}
 
-	const nd::TiXmlElement* const xmlShape = (nd::TiXmlElement*)parent->FirstChild("shape");
+	const nd::TiXmlElement* const xmlShape = static_cast<const nd::TiXmlElement*>(parent->FirstChild("shape"));
 	ndAssert(xmlShape);
 
 	const char* const constructor = xmlGetString(xmlShape, "constructor");
@@ -939,6 +961,12 @@ ndBody* ndMeshBody::CreateObject() const
 	return nullptr;
 }
 
+void ndMeshBody::ApplyTransform(const ndMatrix&)
+{
+	//ndAssert(0);
+	//do nothing
+}
+
 ndMeshBodyKinematic::ndMeshBodyKinematic(const ndMesh* const owner)
 	:ndMeshBody(owner)
 	,m_shapeInstance()
@@ -976,7 +1004,7 @@ bool ndMeshBodyKinematic::operator==(const ndMeshBody& other) const
 		return diff.DotProduct(diff).GetScalar() < ndFloat32(1.0e-6f);
 	};
 
-	const ndMeshBodyKinematic* const otherBody = (ndMeshBodyKinematic*)&other;
+	const ndMeshBodyKinematic* const otherBody = static_cast<const ndMeshBodyKinematic*>(&other);
 	test = test && (m_shapeInstance == otherBody->m_shapeInstance);
 	test = test && Compare(m_invMass, otherBody->m_invMass);
 	test = test && Compare(m_inertiaPrincipalAxis & ndVector::m_triplexMask, otherBody->m_inertiaPrincipalAxis & ndVector::m_triplexMask);
@@ -1018,7 +1046,7 @@ void ndMeshBodyKinematic::DeserializeFromXml(const nd::TiXmlElement* const paren
 		m_massVolumeWeigh = xmlGetFloat(parent, "massVolumeWeigh");
 	}
 
-	const nd::TiXmlElement* const xmlShape = (nd::TiXmlElement*)parent->FirstChild("collisionInstance");
+	const nd::TiXmlElement* const xmlShape = static_cast<const nd::TiXmlElement*>(parent->FirstChild("collisionInstance"));
 	ndAssert(xmlShape);
 	m_shapeInstance.DeserializeFromXml(xmlShape);
 }
@@ -1027,6 +1055,30 @@ ndBody* ndMeshBodyKinematic::CreateObject() const
 {
 	ndAssert(0);
 	return nullptr;
+}
+
+void ndMeshBodyKinematic::ApplyTransform(const ndMatrix& matrix)
+{
+	ndMeshBody::ApplyTransform(matrix);
+
+	m_localCentreOfMass = matrix.TransformVector(m_localCentreOfMass);
+	m_localCentreOfMass.m_w = ndFloat32(1.0f);
+
+	ndVector scaleGeo;
+	ndMatrix axisGeo;
+	ndMatrix orthoMatrixGeo;
+	matrix.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
+	ndVector inertiaAxis(m_inertiaPrincipalAxis.Scale(ndDegreeToRad));
+	ndMatrix axisAngles(ndPitchMatrix(inertiaAxis[0]) * ndYawMatrix(inertiaAxis[1]) * ndRollMatrix(inertiaAxis[2]) * orthoMatrixGeo);
+	ndVector tmp;
+	m_inertiaPrincipalAxis = axisAngles.CalcPitchYawRoll(tmp).Scale(ndRadToDegree);
+
+	ndMatrix scaleMatrix(ndGetIdentityMatrix());
+	scaleMatrix[0][0] = scaleGeo[0];
+	scaleMatrix[1][1] = scaleGeo[1];
+	scaleMatrix[2][2] = scaleGeo[2];
+	ndMatrix parentMatrix (axisGeo * scaleMatrix);
+	m_shapeInstance.ApplyTransform(parentMatrix);
 }
 
 ndMeshJoint::ndMeshJoint(const ndMesh* const owner)
@@ -1326,7 +1378,7 @@ ndMeshTransformModifier* ndMeshTransformModifierUserDefined::Duplicate() const
 
 bool ndMeshTransformModifierUserDefined::operator==(const ndMeshTransformModifier& other) const
 {
-	const ndMeshTransformModifierUserDefined* const otherUser = (ndMeshTransformModifierUserDefined*)&other;
+	const ndMeshTransformModifierUserDefined* const otherUser = static_cast<const ndMeshTransformModifierUserDefined*>(&other);
 	bool test = ndMeshTransformModifier::operator==(other);
 	return test && (m_userConstructor == otherUser->m_userConstructor);
 }
@@ -1397,7 +1449,7 @@ ndMeshCustomPropertyFloat::ndMeshCustomPropertyFloat(ndMesh* const owner, const 
 bool ndMeshCustomPropertyFloat::operator==(const ndMeshCustomProperty& other) const
 {
 	bool test = ndMeshCustomProperty::operator==(other);
-	const ndMeshCustomPropertyFloat* const otherProp = (ndMeshCustomPropertyFloat*)&other;
+	const ndMeshCustomPropertyFloat* const otherProp = static_cast<const ndMeshCustomPropertyFloat*>(&other);
 	return test && (m_value == otherProp->m_value);
 }
 
@@ -1434,7 +1486,7 @@ ndMeshCustomPropertyString::ndMeshCustomPropertyString(ndMesh* const owner, cons
 bool ndMeshCustomPropertyString::operator==(const ndMeshCustomProperty& other) const
 {
 	bool test = ndMeshCustomProperty::operator==(other);
-	const ndMeshCustomPropertyString* const otherProp = (ndMeshCustomPropertyString*)&other;
+	const ndMeshCustomPropertyString* const otherProp = static_cast<const ndMeshCustomPropertyString*>(&other);
 	return test && (m_value == otherProp->m_value);
 }
 

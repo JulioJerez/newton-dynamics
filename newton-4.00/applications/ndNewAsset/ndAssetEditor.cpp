@@ -17,6 +17,7 @@
 #include "ndAssetEditor.h"
 #include "ndFileBrowser.h"
 #include "ndMenuRenderPass.h"
+#include "ndUsdImportExport.h"
 #include "ndEditorCameraFlyby.h"
 #include "ndHighResolutionTimer.h"
 #include "ndDebugDisplayRenderPass.h"
@@ -41,7 +42,6 @@ ndAssetEditor::ndAssetEditor()
 	,m_raycastBones(true)
 	,m_geometryPivot(false)
 	,m_transformPivotOnly(false)
-	,m_parentSpaceTransform(false)
 	,m_gizmoScale(ndFloat32(0.25f))
 	,m_renderMode(m_shaded)
 	,m_cameraMode(0)
@@ -437,10 +437,27 @@ void ndAssetEditor::ShowMainMenuBar()
 					// -roller
 					// -spherical
 					// -cylindrical
+					// -doublehinge
 
 					// for mesh runtine manipulation:
 					// -hidden 
 					if (loader.ImportFbx(path))
+					{
+						m_currentPath = path;
+						SetVisualScene(loader.m_mesh, loader.m_renderMesh);
+						m_undoRedo.Clear();
+					}
+				}
+			}
+
+			if (ImGui::MenuItem("Import usd", ""))
+			{
+				char fileName[2048];
+				if (ndGetImportUsdFileName(fileName, sizeof(fileName) - 1))
+				{
+					const ndString path(fileName);
+					ndUsdImportExport loader(*m_renderer);
+					if (loader.Import(path))
 					{
 						m_currentPath = path;
 						SetVisualScene(loader.m_mesh, loader.m_renderMesh);
@@ -472,6 +489,19 @@ void ndAssetEditor::ShowMainMenuBar()
 				if (ndGetExportFbxFileName(fileName, sizeof(fileName) - 1))
 				{
 					ndFbxExport loader(*m_renderer);
+					loader.m_mesh = m_mesh;
+
+					const ndString path(fileName);
+					loader.Export(m_currentPath, path);
+				}
+			}
+
+			if (ImGui::MenuItem("Export urda", ""))
+			{
+				char fileName[2048];
+				if (ndGetExportUrdaFileName(fileName, sizeof(fileName) - 1))
+				{
+					ndUsdImportExport loader(*m_renderer);
 					loader.m_mesh = m_mesh;
 
 					const ndString path(fileName);

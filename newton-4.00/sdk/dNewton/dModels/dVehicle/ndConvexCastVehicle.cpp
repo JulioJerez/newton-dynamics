@@ -430,15 +430,15 @@ void ndConvexCastVehicle::Update(ndFloat32 timestep, ndInt32 threadId)
 	m_skeleton->m_owner = world;
 	CalculateConvexCastTireContacts(threadId);
 
-#if 1
+#if 0
 	// apply all external forces to internal bodies
-	ndSkeletonContainer* const originalSkeleton = GetRoot()->m_body->GetAsBodyKinematic()->GetSkeleton();
-	auto ApplyExternalForces = [this, timestep, threadId, originalSkeleton](ndNode* const node)
+	m_originalSkeleton = GetRoot()->m_body->GetAsBodyKinematic()->GetSkeleton();
+	auto ApplyExternalForces = [this, timestep, threadId](ndNode* const node)
 	{
 		if (node->m_body)
 		{
 			ndBodyDynamic* const body = node->m_body->GetAsBodyDynamic();
-			ndAssert(body->GetSkeleton() == originalSkeleton);
+			ndAssert(body->GetSkeleton() == *m_originalSkeleton);
 			body->SetSkeleton(*m_skeleton);
 
 			if (node->m_joint)
@@ -474,14 +474,14 @@ void ndConvexCastVehicle::Update(ndFloat32 timestep, ndInt32 threadId)
 	// apply reaction impulses to other bodies
 	// apply the impulse to model bodies. 
 	// restore the orginal skeleton
-	auto IntegrateBodyParts = [this, timestep, originalSkeleton](ndNode* const node)
+	auto IntegrateBodyParts = [this, timestep](ndNode* const node)
 	{
 		if (node->m_body)
 		{
 			ndBodyDynamic* const body = node->m_body->GetAsBodyDynamic();
-			body->SetSkeleton(originalSkeleton);
+			body->SetSkeleton(*m_originalSkeleton);
 
-			auto IntegrateStructuralPart = [this, body]()
+			auto IntegrateStructuralPart = [this, body, timestep]()
 			{
 				// for model bodies we just set the net force
 				const ndMatrix inertia(body->CalculateInertiaMatrix());
@@ -557,13 +557,13 @@ void ndConvexCastVehicle::Update(ndFloat32 timestep, ndInt32 threadId)
 #else
 
 	// apply all external forces to internal bodies
-	m_originalSkeleton = GetRoot()->m_body->GetAsBodyKinematic()->GetSkeleton();
-	auto ApplyExternalForces = [this, timestep, threadId](ndNode* const node)
+	ndSkeletonContainer* const originalSkeleton = GetRoot()->m_body->GetAsBodyKinematic()->GetSkeleton();
+	auto ApplyExternalForces = [this, timestep, threadId, originalSkeleton](ndNode* const node)
 	{
 		if (node->m_body)
 		{
 			ndBodyDynamic* const body = node->m_body->GetAsBodyDynamic();
-			ndAssert(body->GetSkeleton() == *m_originalSkeleton);
+			ndAssert(body->GetSkeleton() == originalSkeleton);
 			body->SetSkeleton(*m_skeleton);
 
 			if (node->m_joint)
@@ -599,14 +599,14 @@ void ndConvexCastVehicle::Update(ndFloat32 timestep, ndInt32 threadId)
 	// apply reaction impulses to other bodies
 	// apply the impulse to model bodies. 
 	// restore the orginal skeleton
-	auto IntegrateBodyParts = [this, timestep](ndNode* const node)
+	auto IntegrateBodyParts = [this, timestep, originalSkeleton](ndNode* const node)
 	{
 		if (node->m_body)
 		{
 			ndBodyDynamic* const body = node->m_body->GetAsBodyDynamic();
-			body->SetSkeleton(*m_originalSkeleton);
+			body->SetSkeleton(originalSkeleton);
 
-			auto IntegrateStructuralPart = [this, body, timestep]()
+			auto IntegrateStructuralPart = [this, body]()
 			{
 				// for model bodies we just set the net force
 				const ndMatrix inertia(body->CalculateInertiaMatrix());

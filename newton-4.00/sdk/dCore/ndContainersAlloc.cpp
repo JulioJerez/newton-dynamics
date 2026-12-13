@@ -53,7 +53,17 @@ class ndFreeListDictionary: public ndFixSizeArray<ndFreeListHeader, D_FREELIST_D
 
 	static ndFreeListDictionary& GetHeader()
 	{
+		#if defined(__clang__)
+			#pragma clang diagnostic push
+			#pragma clang diagnostic ignored "-Wexit-time-destructors"
+		#endif
+
 		static ndFreeListDictionary dictionary;
+
+		#if defined(__clang__)
+			#pragma clang diagnostic pop
+		#endif
+
 		return dictionary;
 	}
 
@@ -96,7 +106,7 @@ class ndFreeListDictionary: public ndFixSizeArray<ndFreeListHeader, D_FREELIST_D
 		ndScopeSpinLock lock(m_lock);
 		ndFreeListHeader* const header = FindEntry(ndInt32(ndMemory::GetSize(ptr)));
 		ndAssert(header);
-		ndMemory::ndMemoryHeader* const self = ((ndMemory::ndMemoryHeader*)ptr) - 1;
+		ndMemory::ndMemoryHeader* const self = reinterpret_cast<ndMemory::ndMemoryHeader*>(ptr) - 1;
 
 		#if defined (D_MEMORY_SANITY_CHECK)
 			ndAssert(ndMemory::CheckMemoryHeap());

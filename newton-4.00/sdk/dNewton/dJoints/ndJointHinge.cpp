@@ -72,7 +72,7 @@ void ndJointHinge::SetLimitState(bool state)
 
 void ndJointHinge::SetLimits(ndFloat32 minLimit, ndFloat32 maxLimit)
 {
-	#ifdef _DEBUG
+	#if defined (_DEBUG) && !(defined (D_DISABLE_ASSERT) || defined(__clang__) || defined(__GNUC__))
 	if (minLimit > 0.0f)
 	{
 		ndTrace (("warning: %s minLimit %f larger than zero\n", __FUNCTION__, minLimit))
@@ -296,7 +296,7 @@ void ndJointHinge::JacobianDerivative(ndConstraintDescritor& desc)
 	ApplyBaseRows(desc, matrix0, matrix1);
 
 	SubmitLimits(desc, matrix0, matrix1);
-	if (m_axis.m_springDamperRegularizer && ((m_axis.m_springK > ndFloat32(0.0f)) || (m_axis.m_damperC > ndFloat32(0.0f))))
+	if ((m_axis.m_springDamperRegularizer > ndFloat32(1.0e-7f)) && ((m_axis.m_springK > ndFloat32(0.0f)) || (m_axis.m_damperC > ndFloat32(0.0f))))
 	{
 		SubmitSpringDamper(desc, matrix0, matrix1);
 	}

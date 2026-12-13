@@ -107,7 +107,6 @@ class ndShapeInstance: public ndContainersFreeListAlloc<ndShapeInstance>
 		m_global,
 	};
 
-	//D_COLLISION_API ndShapeInstance(ndShape* const shape);
 	D_COLLISION_API ndShapeInstance(ndSharedPtr<ndShape> shape);
 	D_COLLISION_API ndShapeInstance(const ndShapeInstance& instance);
 	D_COLLISION_API ndShapeInstance(const ndShapeInstance& instance, const ndSharedPtr<ndShape>& shape);
@@ -126,9 +125,9 @@ class ndShapeInstance: public ndContainersFreeListAlloc<ndShapeInstance>
 
 	D_COLLISION_API void SavePLY(const char* const fileName) const;
 	
-	D_COLLISION_API ndShape* GetShape();
-	D_COLLISION_API const ndShape* GetShape() const;
-	D_COLLISION_API void SetShape(ndShape* const shape);
+	D_COLLISION_API ndSharedPtr<ndShape>& GetShape();
+	D_COLLISION_API const ndSharedPtr<ndShape>& GetShape() const;
+	D_COLLISION_API void SetShape(ndSharedPtr<ndShape> shape);
 
 	D_COLLISION_API ndShapeInstance* GetParent() const;
 	D_COLLISION_API ndVector SupportVertex(const ndVector& dir) const;
@@ -159,6 +158,7 @@ class ndShapeInstance: public ndContainersFreeListAlloc<ndShapeInstance>
 	D_COLLISION_API void SetGlobalScale(const ndMatrix& scaleMatrix);
 	D_COLLISION_API ndInt32 CalculatePlaneIntersection(const ndVector& normal, const ndVector& point, ndVector* const contactsOut) const;
 
+	D_COLLISION_API bool IsStatic() const;
 	D_COLLISION_API ndFloat32 GetVolume() const;
 	D_COLLISION_API ndFloat32 GetBoxMinRadius() const;
 	D_COLLISION_API ndFloat32 GetBoxMaxRadius() const;

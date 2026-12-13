@@ -157,15 +157,56 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 
 		ndTriplexReal target(xmlGetTriplexRealAttribute(xmlNodeType, "target"));
 		mesh->SetBoneTarget(ndVector(target.m_x, target.m_y, target.m_z, ndReal(1.0f)));
-	
-		const nd::TiXmlElement* const xmlGeometry = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("geometry"));
-		if (xmlGeometry)
+
+		const nd::TiXmlElement* const xmlNodePrimitiveType = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("primitiveType"));
+		const char* const nodePrimitiveType = xmlNodePrimitiveType ? xmlGetNameAttribute(xmlNodePrimitiveType, "primitive") : "polygonalMesh";
+		if (!strcmp(nodePrimitiveType, "cube"))
 		{
-			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect());
-			geometry->DeserializeFromXml(xmlGeometry);
+			ndMesh::ndPrimitveTypeParameters parameters;
+			ndTriplexReal size(xmlGetTriplexRealAttribute(xmlNodePrimitiveType, "size_xyz"));
+
+			parameters.m_box.m_x = size.m_x;
+			parameters.m_box.m_y = size.m_y;
+			parameters.m_box.m_z = size.m_z;
+			ndShapeInstance box (ndSharedPtr<ndShape>(new ndShapeBox(parameters.m_box.m_x, parameters.m_box.m_y, parameters.m_box.m_z)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
+
 			mesh->SetGeometry(geometry);
+			mesh->SetPrimitiveTypeParameters(parameters);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_cube);
 		}
-	
+		else if (!strcmp(nodePrimitiveType, "sphere"))
+		{
+			ndMesh::ndPrimitveTypeParameters parameters;
+			ndReal radios = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio");
+			parameters.m_sphere.m_radius = radios;
+			ndShapeInstance box(ndSharedPtr<ndShape>(new ndShapeSphere(radios)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
+
+			mesh->SetGeometry(geometry);
+			mesh->SetPrimitiveTypeParameters(parameters);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_sphere);
+		}
+		else if (!strcmp(nodePrimitiveType, "polygonalMesh"))
+		{
+			mesh->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
+			const nd::TiXmlElement* const xmlGeometry = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("geometry"));
+			if (xmlGeometry)
+			{
+				ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect());
+				geometry->DeserializeFromXml(xmlGeometry);
+				mesh->SetGeometry(geometry);
+			}
+		}
+		else if (!strcmp(nodePrimitiveType, "none"))
+		{
+			mesh->SetGeometryPrimitiveType(ndMesh::m_none);
+		}
+		else
+		{
+			ndAssert(0);
+		}
+
 		const nd::TiXmlElement* const xmlRigidBody = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("rigidbody"));
 		if (xmlRigidBody)
 		{
@@ -363,11 +404,41 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 		ndVector boneTarget(entry.m_meshNode->GetBoneTarget());
 		xmlSaveAttribute(xmlNodeType, "target", ndTriplexReal(ndReal(boneTarget.m_x), ndReal(boneTarget.m_y), ndReal(boneTarget.m_z)));
 
-		if (entry.m_meshNode->GetGeometry())
+		nd::TiXmlElement* const xmlNodePrimitveType = new nd::TiXmlElement("primitiveType");
+		entry.m_parentXml->LinkEndChild(xmlNodePrimitveType);
+		xmlSaveAttribute(xmlNodePrimitveType, "primitive", entry.m_meshNode->GetPrimitiveType(entry.m_meshNode->m_primitiveType));
+		switch (entry.m_meshNode->GetGeometryPrimitiveType())
 		{
-			nd::TiXmlElement* const geometry = new nd::TiXmlElement("geometry");
-			entry.m_parentXml->LinkEndChild(geometry);
-			entry.m_meshNode->GetGeometry()->SerializeToXml(geometry, bonesMap);
+			case ndMesh::m_none:
+			{
+				// do nothing
+				break;
+			}
+
+			case ndMesh::m_cube:
+			{
+				xmlSaveAttribute(xmlNodePrimitveType, "size_xyz", ndTriplexReal(ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_x), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_y), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_z)));
+				break;
+			}
+
+			case ndMesh::m_sphere:
+			{
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius);
+				break;
+			}
+			case ndMesh::m_polygonalMesh:
+			{
+				if (entry.m_meshNode->GetGeometry())
+				{
+					nd::TiXmlElement* const geometry = new nd::TiXmlElement("geometry");
+					entry.m_parentXml->LinkEndChild(geometry);
+					entry.m_meshNode->GetGeometry()->SerializeToXml(geometry, bonesMap);
+				}
+				break;
+			}
+
+			default:;
+				ndAssert(0);
 		}
 
 		if (entry.m_meshNode->m_rigidBody)

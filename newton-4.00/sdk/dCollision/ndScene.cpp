@@ -40,14 +40,26 @@
 #include "ndJointBilateralConstraint.h"
 #include "ndShapeStaticProceduralMesh.h"
 
+//#define D_USE_STACK_BROADFACE_SCENE_SCAN
+
 #define D_CONTACT_DELAY_FRAMES		4
 #define D_NARROW_PHASE_DIST			ndFloat32 (0.2f)
 #define D_CONTACT_TRANSLATION_ERROR	ndFloat32 (1.0e-3f)
 #define D_CONTACT_ANGULAR_ERROR		(ndFloat32 (0.25f * ndDegreeToRad))
 
+#if defined(__clang__)
+	#pragma clang diagnostic push
+	#pragma clang diagnostic ignored "-Wglobal-constructors"
+#endif
+
 ndVector ndScene::m_velocTol(ndFloat32(1.0e-16f));
 ndVector ndScene::m_angularContactError2(D_CONTACT_ANGULAR_ERROR * D_CONTACT_ANGULAR_ERROR);
 ndVector ndScene::m_linearContactError2(D_CONTACT_TRANSLATION_ERROR * D_CONTACT_TRANSLATION_ERROR);
+
+#if defined(__clang__)
+	#pragma clang diagnostic pop
+#endif
+
 
 ndScene::ndScene()
 	:ndThreadPool("newtonWorker")
@@ -103,7 +115,7 @@ ndScene::ndScene(const ndScene& src)
 	,m_subStepNumber(src.m_subStepNumber)
 	,m_forceBalanceSceneCounter(0)
 {
-	ndScene* const stealData = (ndScene*)&src;
+	ndScene* const stealData = const_cast<ndScene*>(&src);
 
 	// each world have to have its own sentinel
 	m_sentinelBody = new ndBodySentinel(this);
@@ -738,57 +750,340 @@ void ndScene::ProcessContacts(ndInt32, ndInt32 contactCount, ndContactSolver* co
 	m_contactNotifyCallback->OnContactCallback(contact, m_timestep);
 }
 
-void ndScene::SubmitPairs(ndBvhLeafNode* const leafNode, ndBvhNode* const node, bool forward, ndInt32 threadId)
+void ndScene::FindCollidingPairsForward(ndBodyKinematic* const body, ndInt32 threadId)
 {
-	ndFixSizeArray<ndBvhNode*, D_SCENE_MAX_STACK_DEPTH> pool;
-
-	ndBodyKinematic* const body0 = leafNode->GetBody() ? leafNode->GetBody() : nullptr;
+	ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
+	ndAssert(bodyNode->GetAsSceneBodyNode());
+	ndBodyKinematic* const body0 = bodyNode->GetBody();
 	ndAssert(body0);
 
-	const ndVector boxP0(leafNode->m_minBox);
-	const ndVector boxP1(leafNode->m_maxBox);
-	const ndUnsigned8 test0 = ndUnsigned8(!body0->m_equilibrium);
-	const ndUnsigned8 fowardTest = forward ? ndUnsigned8(1) : ndUnsigned8(0);
-
+	const ndVector boxP0(bodyNode->m_minBox);
+	const ndVector boxP1(bodyNode->m_maxBox);
 	ndBodyNotify* const notify = *body0->GetNotifyCallback();
 
-	pool.PushBack(node);
-	while (pool.GetCount() && (pool.GetCount() < (D_SCENE_MAX_STACK_DEPTH - 16)))
+	//m_bvhSceneManager.RootNode()->DebugTrace();
+
+	ndAssert(!body0->m_equilibrium);
+	for (ndBvhNode* ptr = bodyNode; ptr->m_parent; ptr = ptr->m_parent)
 	{
-		ndBvhNode* const bvhNode = pool.Pop();
-		if (ndOverlapTest(bvhNode->m_minBox, bvhNode->m_maxBox, boxP0, boxP1))
+		ndBvhInternalNode* const outerParent = ptr->m_parent->GetAsSceneTreeNode();
+		ndAssert(!outerParent->GetAsSceneBodyNode());
+		ndBvhNode* const sibling = outerParent->m_right;
+		if (sibling != ptr)
 		{
-			if (bvhNode->GetAsSceneBodyNode())
+#if defined (D_USE_STACK_BROADFACE_SCENE_SCAN)
+
+			ndFixSizeArray<ndBvhNode*, D_SCENE_MAX_STACK_DEPTH> pool;
+			pool.PushBack(sibling);
+			while (pool.GetCount() && (pool.GetCount() < (D_SCENE_MAX_STACK_DEPTH - 16)))
 			{
-				ndAssert(!bvhNode->GetRight());
-				ndAssert(!bvhNode->GetLeft());
-				
-				ndBodyKinematic* const body1 = bvhNode->GetBody();
-				ndAssert(body1);
-				const ndUnsigned8 test = ndUnsigned8(!bvhNode->m_isDead && (body1->m_sceneEquilibrium | fowardTest) & (test0 | ndUnsigned8(!body1->m_equilibrium)));
-				if (test)
+				ndBvhNode* const bvhNode = pool.Pop();
+				if (ndOverlapTest(bvhNode->m_minBox, bvhNode->m_maxBox, boxP0, boxP1))
 				{
-					if (!notify || notify->OnSceneAabbOverlap(body1))
+					if (bvhNode->GetAsSceneBodyNode())
 					{
-						AddPair(body0, body1, threadId);
+						ndAssert(!bvhNode->GetRight());
+						ndAssert(!bvhNode->GetLeft());
+
+						ndBodyKinematic* const body1 = bvhNode->GetBody();
+						ndAssert(body1);
+						ndAssert(ndUnsigned8(1 & ~bvhNode->m_isDead) == ndUnsigned8(!bvhNode->m_isDead & (!body0->m_equilibrium | ndUnsigned8(!body1->m_equilibrium))));
+
+						if (!bvhNode->m_isDead)
+						{
+							if (!notify || notify->OnSceneAabbOverlap(body1))
+							{
+								AddPair(body0, body1, threadId);
+							}
+						}
+					}
+					else
+					{
+						ndBvhInternalNode* const tmpNode = bvhNode->GetAsSceneTreeNode();
+						ndAssert(tmpNode->m_left);
+						ndAssert(tmpNode->m_right);
+						pool.PushBack(tmpNode->m_left);
+						pool.PushBack(tmpNode->m_right);
 					}
 				}
 			}
-			else 
+
+#else
+
+			ndBvhNode* curr = sibling;
+			bool continueScan = true;
+
+			auto NextNode = [&continueScan, &curr, outerParent]()
 			{
-				ndBvhInternalNode* const tmpNode = bvhNode->GetAsSceneTreeNode();
-				ndAssert(tmpNode->m_left);
-				ndAssert(tmpNode->m_right);
-				pool.PushBack(tmpNode->m_left);
-				pool.PushBack(tmpNode->m_right);
+				ndBvhInternalNode* parent = curr->m_parent->GetAsSceneTreeNode();
+				ndAssert(parent);
+				if (parent->m_right != curr)
+				{
+					curr = parent->m_right;
+				}
+				else
+				{
+					while ((parent->m_right == curr) && (parent != outerParent))
+					{
+						curr = parent;
+						parent = parent->m_parent->GetAsSceneTreeNode();
+					}
+					if (parent != outerParent)
+					{
+						curr = parent->m_right;
+					}
+					else
+					{
+						continueScan = false;
+					}
+				}
+			};
+
+			while (continueScan)
+			{
+				if (ndOverlapTest(curr->m_minBox, curr->m_maxBox, boxP0, boxP1))
+				{
+					const ndBvhLeafNode* const terminalNode = curr->GetAsSceneBodyNode();
+					if (terminalNode)
+					{
+						ndAssert(!terminalNode->GetLeft());
+						ndAssert(!terminalNode->GetRight());
+
+						ndBodyKinematic* const body1 = terminalNode->GetBody();
+						ndAssert(body1);
+
+						//const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & (test0 | ~body1->m_equilibrium));
+						//ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && (test0 | ndUnsigned8(!body1->m_equilibrium))));
+						ndAssert(ndUnsigned8(1 & ~terminalNode->m_isDead) == ndUnsigned8(!terminalNode->m_isDead & (!body0->m_equilibrium | ndUnsigned8(!body1->m_equilibrium))));
+
+						if (!terminalNode->m_isDead)
+						{
+							if (!notify || notify->OnSceneAabbOverlap(body1))
+							{
+								AddPair(body0, body1, threadId);
+							}
+						}
+					}
+
+					const ndBvhInternalNode* const bvhNode = curr->GetAsSceneTreeNode();
+					if (bvhNode)
+					{
+						curr = bvhNode->m_left;
+					}
+					else
+					{
+						NextNode();
+					}
+				}
+				else
+				{
+					NextNode();
+				}
 			}
+#endif
 		}
 	}
+}
 
-	if (pool.GetCount())
+void ndScene::FindCollidingPairsBackward(ndBodyKinematic* const body, ndInt32 threadId)
+{
+	ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
+	ndAssert(bodyNode->GetAsSceneBodyNode());
+	ndBodyKinematic* const body0 = bodyNode->GetBody();
+	ndAssert(body0);
+
+	const ndVector boxP0(bodyNode->m_minBox);
+	const ndVector boxP1(bodyNode->m_maxBox);
+	ndBodyNotify* const notify = *body0->GetNotifyCallback();
+
+	ndAssert(!body0->m_equilibrium);
+	for (ndBvhNode* ptr = bodyNode; ptr->m_parent; ptr = ptr->m_parent)
 	{
-		m_forceBalanceSceneCounter = 0;
+		ndBvhInternalNode* const outerParent = ptr->m_parent->GetAsSceneTreeNode();
+		ndAssert(!outerParent->GetAsSceneBodyNode());
+		ndBvhNode* const sibling = outerParent->m_left;
+		if (sibling != ptr)
+		{
+#if defined (D_USE_STACK_BROADFACE_SCENE_SCAN)
+
+			ndFixSizeArray<ndBvhNode*, D_SCENE_MAX_STACK_DEPTH> pool;
+			pool.PushBack(sibling);
+			while (pool.GetCount() && (pool.GetCount() < (D_SCENE_MAX_STACK_DEPTH - 16)))
+			{
+				ndBvhNode* const bvhNode = pool.Pop();
+				if (ndOverlapTest(bvhNode->m_minBox, bvhNode->m_maxBox, boxP0, boxP1))
+				{
+					if (bvhNode->GetAsSceneBodyNode())
+					{
+						ndAssert(!bvhNode->GetRight());
+						ndAssert(!bvhNode->GetLeft());
+
+						ndBodyKinematic* const body1 = bvhNode->GetBody();
+						ndAssert(body1);
+						const ndUnsigned8 test = ndUnsigned8(1 & ~bvhNode->m_isDead & body1->m_sceneEquilibrium);
+						ndAssert(test == ndUnsigned8(!bvhNode->m_isDead && body1->m_sceneEquilibrium & (!body0->m_equilibrium | !body1->m_equilibrium)));
+
+						if (test)
+						{
+							if (!notify || notify->OnSceneAabbOverlap(body1))
+							{
+								AddPair(body0, body1, threadId);
+							}
+						}
+					}
+					else
+					{
+						ndBvhInternalNode* const tmpNode = bvhNode->GetAsSceneTreeNode();
+						ndAssert(tmpNode->m_left);
+						ndAssert(tmpNode->m_right);
+						pool.PushBack(tmpNode->m_left);
+						pool.PushBack(tmpNode->m_right);
+					}
+				}
+			}
+
+#else
+			ndBvhNode* curr = sibling;
+			bool continueScan = true;
+
+			auto NextNode = [&continueScan, &curr, outerParent]()
+			{
+				ndBvhInternalNode* parent = curr->m_parent->GetAsSceneTreeNode();
+				ndAssert(parent);
+				if (parent->m_left != curr)
+				{
+					curr = parent->m_left;
+				}
+				else
+				{
+					while ((parent->m_left == curr) && (parent != outerParent))
+					{
+						curr = parent;
+						parent = parent->m_parent->GetAsSceneTreeNode();
+					}
+					if (parent != outerParent)
+					{
+						curr = parent->m_left;
+					}
+					else
+					{
+						continueScan = false;
+					}
+				}
+			};
+
+			while (continueScan)
+			{
+				if (ndOverlapTest(curr->m_minBox, curr->m_maxBox, boxP0, boxP1))
+				{
+					const ndBvhLeafNode* const terminalNode = curr->GetAsSceneBodyNode();
+					if (terminalNode)
+					{
+						ndAssert(!terminalNode->GetLeft());
+						ndAssert(!terminalNode->GetRight());
+
+						ndBodyKinematic* const body1 = terminalNode->GetBody();
+						ndAssert(body1);
+
+						//const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & body1->m_sceneEquilibrium & (test0 | ~body1->m_equilibrium));
+						//ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && body1->m_sceneEquilibrium & (test0 | ndUnsigned8(!body1->m_equilibrium))));
+
+						const ndUnsigned8 test = ndUnsigned8(1 & ~terminalNode->m_isDead & body1->m_sceneEquilibrium);
+						ndAssert(test == ndUnsigned8(!terminalNode->m_isDead && body1->m_sceneEquilibrium & (!body0->m_equilibrium | !body1->m_equilibrium)));
+
+						if (test)
+						{
+							if (!notify || notify->OnSceneAabbOverlap(body1))
+							{
+								AddPair(body0, body1, threadId);
+							}
+						}
+					}
+
+					const ndBvhInternalNode* const bvhNode = curr->GetAsSceneTreeNode();
+					if (bvhNode)
+					{
+						curr = bvhNode->m_right;
+					}
+					else
+					{
+						NextNode();
+					}
+				}
+				else
+				{
+					NextNode();
+				}
+			}
+#endif
+		}
 	}
+}
+
+void ndScene::FindCollidingPairs()
+{
+	ND_PROFILE_ZONE();
+	auto FindPairsForward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
+	{
+		ND_PROFILE_ZONE_NAMED("FindPairsForward");
+		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
+
+		ndBodyKinematic* const body = bodyArray[groupId];
+		ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
+		ndAssert(bodyNode->GetAsSceneBodyNode());
+		const ndUnsigned8 test = ndUnsigned8(!body->m_equilibrium | bodyNode->m_isDead);
+		if (test)
+		{
+			FindCollidingPairsForward(body, threadIndex);
+		}
+	});
+
+	auto FindPairsBackward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
+	{
+		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
+		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
+
+		ndBodyKinematic* const body = bodyArray[groupId];
+		ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
+		ndAssert(bodyNode->GetAsSceneBodyNode());
+		const ndUnsigned8 test = ndUnsigned8(!body->m_equilibrium | bodyNode->m_isDead);
+		if (test)
+		{
+			FindCollidingPairsBackward(body, threadIndex);
+		}
+	});
+
+	for (ndInt32 i = GetThreadCount() - 1; i >= 0; --i)
+	{
+		m_partialNewPairs[i].SetCount(0);
+	}
+
+	const ndInt32 numOfgroups = ndInt32(m_sceneBodyArray.GetCount());
+	ParallelExecute(FindPairsForward, numOfgroups, 1);
+	ParallelExecute(FindPairsBackward, numOfgroups, 1);
+
+	ndInt32 sum = 0;
+	const ndInt32 threadCount = GetThreadCount();
+	ndFixSizeArray<ndInt32, 256> spans;
+	for (ndInt32 i = 0; i < threadCount; ++i)
+	{
+		spans.PushBack(sum);
+		sum += ndInt32(m_partialNewPairs[i].GetCount());
+	}
+	spans.PushBack(sum);
+	m_newPairs.SetCount(sum);
+	auto CopyPairs = ndMakeObject::ndFunction([this, &spans](ndInt32 groupId, ndInt32, ndInt32)
+	{
+		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
+		const ndArray<ndContactPairs>& newPairs = m_partialNewPairs[groupId];
+		if (newPairs.GetCount())
+		{
+			const ndInt32 start = spans[groupId];
+			ndAssert(newPairs.GetCount() == (spans[groupId + 1] - start));
+			ndMemCpy(&m_newPairs[start], &newPairs[0], newPairs.GetCount());
+		}
+	});
+	ParallelExecute(CopyPairs, threadCount, 1);
 }
 
 ndJointBilateralConstraint* ndScene::FindBilateralJoint(ndBodyKinematic* const body0, ndBodyKinematic* const body1) const
@@ -816,38 +1111,6 @@ ndJointBilateralConstraint* ndScene::FindBilateralJoint(ndBodyKinematic* const b
 		}
 	}
 	return nullptr;
-}
-
-void ndScene::FindCollidingPairsForward(ndBodyKinematic* const body, ndInt32 threadId)
-{
-	ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
-	ndAssert(bodyNode->GetAsSceneBodyNode());
-	for (ndBvhNode* ptr = bodyNode; ptr->m_parent; ptr = ptr->m_parent)
-	{
-		ndBvhInternalNode* const parent = ptr->m_parent->GetAsSceneTreeNode();
-		ndAssert(!parent->GetAsSceneBodyNode());
-		ndBvhNode* const sibling = parent->m_right;
-		if (sibling != ptr)
-		{
-			SubmitPairs(bodyNode, sibling, true, threadId);
-		}
-	}
-}
-
-void ndScene::FindCollidingPairsBackward(ndBodyKinematic* const body, ndInt32 threadId)
-{
-	ndBvhLeafNode* const bodyNode = m_bvhSceneManager.GetLeafNode(body);
-	ndAssert(bodyNode->GetAsSceneBodyNode());
-	for (ndBvhNode* ptr = bodyNode; ptr->m_parent; ptr = ptr->m_parent)
-	{
-		ndBvhInternalNode* const parent = ptr->m_parent->GetAsSceneTreeNode();
-		ndAssert(!parent->GetAsSceneBodyNode());
-		ndBvhNode* const sibling = parent->m_left;
-		if (sibling != ptr)
-		{
-			SubmitPairs(bodyNode, sibling, false, threadId);
-		}
-	}
 }
 
 void ndScene::UpdateTransform()
@@ -1077,7 +1340,7 @@ bool ndScene::ConvexCast(
 
 	callback.m_contacts.SetCount(0);
 	callback.m_param = ndFloat32(1.2f);
-	callback.m_cachedScene = (ndScene*)this;
+	callback.m_cachedScene = const_cast<ndScene*>(this);
 	while (stackPool.GetCount())
 	{
 		ndFloat32 dist = stackDistance.Pop();
@@ -1445,56 +1708,6 @@ void ndScene::AddPair(ndBodyKinematic* const body0, ndBodyKinematic* const body1
 	}
 }
 
-void ndScene::FindCollidingPairs()
-{
-	ND_PROFILE_ZONE();
-	auto FindPairsForward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
-	{
-		ND_PROFILE_ZONE_NAMED("FindPairsForward");
-		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
-		ndBodyKinematic* const body = bodyArray[groupId];
-		FindCollidingPairsForward(body, threadIndex);
-	});
-
-	auto FindPairsBackward = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
-	{
-		ND_PROFILE_ZONE_NAMED("FindPairsBackward");
-		const ndArray<ndBodyKinematic*>& bodyArray = m_sceneBodyArray;
-
-		ndBodyKinematic* const body = bodyArray[groupId];
-		FindCollidingPairsBackward(body, threadIndex);
-	});
-
-	for (ndInt32 i = GetThreadCount() - 1; i >= 0; --i)
-	{
-		m_partialNewPairs[i].SetCount(0);
-	}
-
-	const ndInt32 numOfgroups = ndInt32(m_sceneBodyArray.GetCount());
-	ParallelExecute(FindPairsForward, numOfgroups, 1);
-	ParallelExecute(FindPairsBackward, numOfgroups, 1);
-
-	ndInt32 sum0 = 0;
-	const ndInt32 threadCount = GetThreadCount();
-	for (ndInt32 i = 0; i < threadCount; ++i)
-	{
-		sum0 += ndInt32(m_partialNewPairs[i].GetCount());
-	}
-	m_newPairs.SetCount(sum0);
-
-	ndInt32 sum1 = 0;
-	for (ndInt32 i = 0; i < threadCount; ++i)
-	{
-		const ndArray<ndContactPairs>& newPairs = m_partialNewPairs[i];
-		const ndInt32 count = ndInt32(newPairs.GetCount());
-		if (count)
-		{
-			ndMemCpy(&m_newPairs[sum1], &newPairs[0], count);
-			sum1 += count;
-		}
-	}
-}
-
 void ndScene::UpdateBodyList()
 {
 	if (m_bodyList.UpdateView())
@@ -1538,7 +1751,7 @@ void ndScene::InitBodyArray()
 			ndBvhNodeArray& array = m_bvhSceneManager.GetNodeArray();
 			if (body->m_bodyNodeIndex < array.GetCount())
 			{
-				ndBvhLeafNode* const bodyNode = (ndBvhLeafNode*)array[body->m_bodyNodeIndex];
+				ndBvhLeafNode* const bodyNode = static_cast<ndBvhLeafNode*>(array[body->m_bodyNodeIndex]);
 				ndAssert(bodyNode->GetAsSceneBodyNode());
 				ndAssert(bodyNode->m_body == body);
 				ndAssert(!bodyNode->GetLeft());
@@ -1588,17 +1801,17 @@ void ndScene::InitBodyArray()
 			auto UpdateSceneBvh = ndMakeObject::ndFunction([this](ndInt32 groupId, ndInt32, ndInt32)
 			{
 				ND_PROFILE_ZONE_NAMED("UpdateSceneBvh");
-				const ndArray<ndBodyKinematic*>& view = m_sceneBodyArray;
+				const ndArray<ndBodyKinematic*>& sceneView = m_sceneBodyArray;
 				ndBvhNodeArray& array = m_bvhSceneManager.GetNodeArray();
 
-				ndBodyKinematic* const body = view[groupId];
-				ndBvhLeafNode* const bodyNode = (ndBvhLeafNode*)array[body->m_bodyNodeIndex];
+				ndBodyKinematic* const body = sceneView[groupId];
+				ndBvhLeafNode* const bodyNode = static_cast<ndBvhLeafNode*>(array[body->m_bodyNodeIndex]);
 				ndAssert(bodyNode->GetAsSceneBodyNode());
 				ndAssert(bodyNode->GetBody() == body);
 
 				const ndBvhNode* const root = (m_rootNode->GetLeft() && m_rootNode->GetRight()) ? nullptr : m_rootNode;
 				ndAssert(root == nullptr);
-				for (ndBvhInternalNode* parent = (ndBvhInternalNode*)bodyNode->m_parent; parent != root; parent = (ndBvhInternalNode*)parent->m_parent)
+				for (ndBvhInternalNode* parent = static_cast<ndBvhInternalNode*>(bodyNode->m_parent); parent != root; parent = static_cast<ndBvhInternalNode*>(parent->m_parent))
 				{
 					ndAssert(parent->GetAsSceneTreeNode());
 					ndScopeSpinLock lock(parent->m_lock);
@@ -1643,7 +1856,7 @@ void ndScene::CreateNewContacts()
 	const ndInt32 contactCount = ndInt32(m_contactArray.GetCount());
 	m_scratchBuffer.SetCount(ndInt32((contactCount + m_newPairs.GetCount() + 16) * sizeof(ndContact*)));
 
-	ndContact** const tmpJointsArray = (ndContact**)&m_scratchBuffer[0];
+	ndContact** const tmpJointsArray = reinterpret_cast<ndContact**>(&m_scratchBuffer[0]);
 	if (m_newPairs.GetCount())
 	{ 
 		auto CreateNewContacts = ndMakeObject::ndFunction([this, tmpJointsArray](ndInt32 groupId, ndInt32, ndInt32)
@@ -1693,7 +1906,7 @@ void ndScene::CalculateContacts()
 	if (contactCount)
 	{
 		// calculate all new and old contact points in the temp buffer
-		ndContact** const tmpJointsArray = (ndContact**)&m_scratchBuffer[0];
+		ndContact** const tmpJointsArray = reinterpret_cast<ndContact**>(&m_scratchBuffer[0]);
 
 		auto CalculateContactPoints = ndMakeObject::ndFunction([this, tmpJointsArray](ndInt32 groupId, ndInt32 threadIndex, ndInt32)
 		{
@@ -1725,7 +1938,7 @@ void ndScene::DeleteDeadContacts()
 	if (m_contactArray.GetCount())
 	{
 		ND_PROFILE_ZONE();
-		ndContact** const tmpJointsArray = (ndContact**)&m_scratchBuffer[0];
+		ndContact** const tmpJointsArray = reinterpret_cast<ndContact**>(&m_scratchBuffer[0]);
 		ndInt32 code[4];
 		code[0] = m_active;
 		code[1] = m_inactive;
@@ -1777,7 +1990,7 @@ void ndScene::DeleteDeadContacts()
 		m_activeConstraintArray.SetCount(ndInt32(prefixScan[m_active + 1]));
 		if (m_activeConstraintArray.GetCount())
 		{
-			ndConstraint** constraintArray = (ndConstraint**)& m_contactArray[0];
+			ndConstraint** constraintArray = reinterpret_cast<ndConstraint**>(&m_contactArray[0]);
 			ndMemCpy(&m_activeConstraintArray[0], constraintArray, m_activeConstraintArray.GetCount());
 		}
 	}

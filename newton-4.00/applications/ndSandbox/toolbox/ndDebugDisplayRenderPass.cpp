@@ -31,6 +31,7 @@ ndDebugDisplayRenderPass::~ndDebugDisplayRenderPass()
 void ndDebugDisplayRenderPass::SetDebugDisplayOptions()
 {
 	ndDebugOptions options;
+	options.m_debugScale = m_manager->m_debugScale;
 	options.m_showBodyAABB = m_manager->m_showAABB;
 	options.m_showBroadPhase = m_manager->m_showScene;
 	options.m_showBodyFrame = m_manager->m_showBodyFrame;
@@ -84,7 +85,7 @@ void ndDebugDisplayRenderPass::RenderCollisionShape()
 		ndBodyKinematic* const body = bodyNode->GetInfo()->GetAsBodyKinematic();
 		const ndShapeInstance& shapeInstance = body->GetCollisionShape();
 
-		ndShape* const key = (ndShape*)shapeInstance.GetShape();
+		ndShape* const key = const_cast<ndShape*>(*shapeInstance.GetShape());
 		if (key->GetAsShapeNull())
 		{
 			continue;
@@ -146,7 +147,7 @@ void ndDebugDisplayRenderPass::RenderCollisionShape()
 		{
 			ndBodyKinematic* const body = bodyNode->GetInfo()->GetAsBodyKinematic();
 			const ndShapeInstance& shapeInstance = body->GetCollisionShape();
-			ndShape* const key = (ndShape*)shapeInstance.GetShape();
+			ndShape* const key = const_cast<ndShape*>(*shapeInstance.GetShape());
 			if (key->GetAsShapeNull() || key->GetAsShapeStaticProceduralMesh())
 			{
 				continue;

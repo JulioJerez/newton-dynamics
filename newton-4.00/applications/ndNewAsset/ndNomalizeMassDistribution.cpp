@@ -16,9 +16,9 @@
 ndNomalizeMassDistribution::ndNomalizeMassDistribution(ndAssetEditor* const owner)
 	:ndAssetTool(owner)
 	,m_totalMass(100.0f)
+	,m_massRatio(0.01f)
 	,m_inertialRatio(0.25f)
 {
-
 	m_totalMass = ndFloat32 (0.0f);
 	auto TotalMass = [this](ndMesh* const node)
 	{
@@ -47,6 +47,10 @@ void ndNomalizeMassDistribution::Execute()
 	{
 		m_totalMass = ndMax(m_totalMass, ndReal(1.0f));
 	}
+	if (ImGui::InputFloat("max mass ratio", &m_massRatio, 0.0, 0.0, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+	{
+		m_massRatio = ndClamp(m_massRatio, ndReal(0.001f), ndReal(1.0f));
+	}
 	if (ImGui::InputFloat("principal Inertia ratio", &m_inertialRatio, 0.0, 0.0, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 	{
 		m_inertialRatio = ndClamp(m_inertialRatio, ndReal(0.1f), ndReal(1.0f));
@@ -70,37 +74,87 @@ void ndNomalizeMassDistribution::Execute()
 		};
 		m_owner->GetMesh()->NodeIterator(TotalVolume);
 
-		ndFloat32 density = m_totalMass / volume;
-		auto SetBodyMass = [this, density](ndMesh* const node)
+		if (m_totalMass > 0.0f)
 		{
-			ndSharedPtr<ndMeshBody> body(node->GetRigidBody());
-			if (body)
+			ndFloat32 density = m_totalMass / volume;
+			auto SetBodyMass = [this, density](ndMesh* const node)
 			{
-				ndMeshBodyKinematic* const kinBody = (ndMeshBodyKinematic*)*body;
-				ndVector inertia(kinBody->m_invMass.Reciproc());
-				inertia = inertia.Scale(ndFloat32(1.0f) / inertia.m_w);
-				ndFloat32 maxInertia = ndMax(inertia.m_x, ndMax(inertia.m_y, inertia.m_z));
-				ndFloat32 minInertia = ndMin(inertia.m_x, ndMin(inertia.m_y, inertia.m_z));
-				if (maxInertia * m_inertialRatio > minInertia)
+				ndSharedPtr<ndMeshBody> body(node->GetRigidBody());
+				if (body)
 				{
-					minInertia = maxInertia * m_inertialRatio;
-					for (ndInt32 i = 0; i < 3; ++i)
+					ndMeshBodyKinematic* const kinBody = (ndMeshBodyKinematic*)*body;
+					ndVector inertia(kinBody->m_invMass.Reciproc());
+					inertia = inertia.Scale(ndFloat32(1.0f) / inertia.m_w);
+					ndFloat32 maxInertia = ndMax(inertia.m_x, ndMax(inertia.m_y, inertia.m_z));
+					ndFloat32 minInertia = ndMin(inertia.m_x, ndMin(inertia.m_y, inertia.m_z));
+					if (maxInertia * m_inertialRatio > minInertia)
 					{
-						inertia[i] = ndMax(inertia[i], minInertia);
+						minInertia = maxInertia * m_inertialRatio;
+						for (ndInt32 i = 0; i < 3; ++i)
+						{
+							inertia[i] = ndMax(inertia[i], minInertia);
+						}
 					}
-				}
 
-				ndSharedPtr<ndShapeInstance> instance(kinBody->m_shapeInstance.CreateObject());
-				ndFloat32 v = instance->GetVolume() * kinBody->m_massVolumeWeigh;
-				ndFloat32 bodyMass = density * v;
-				
-				inertia = inertia.Scale(bodyMass);
-				inertia = inertia.Reciproc();
-				kinBody->m_invMass = inertia;
+					ndSharedPtr<ndShapeInstance> instance(kinBody->m_shapeInstance.CreateObject());
+					ndFloat32 v = instance->GetVolume() * kinBody->m_massVolumeWeigh;
+					ndFloat32 bodyMass = density * v;
+
+					inertia = inertia.Scale(bodyMass);
+					inertia = inertia.Reciproc();
+					kinBody->m_invMass = inertia;
+				}
+			};
+			m_owner->GetMesh()->NodeIterator(SetBodyMass);
+
+			// update mass Ration
+			bool balanced = false;
+			while (!balanced)
+			{
+				balanced = true;
+				auto CheckMassRatio = [this, &balanced](ndMesh* const node)
+				{
+					if (node != *m_owner->GetMesh())
+					{
+						ndSharedPtr<ndMeshBody> body(node->GetRigidBody());
+						if (body)
+						{
+							auto GetParentBody = [](ndMesh* const node)
+							{
+								ndMesh* parentNode = node->GetParent();
+								while (parentNode)
+								{
+									ndSharedPtr<ndMeshBody> parentBody(parentNode->GetRigidBody());
+									if (parentBody)
+									{
+										return parentBody;
+									}
+									parentNode = parentNode->GetParent();
+								}
+								return ndSharedPtr<ndMeshBody>(nullptr);
+							};
+							ndSharedPtr<ndMeshBody> parentBody(GetParentBody(node));
+							if (parentBody)
+							{
+								ndMeshBodyKinematic* const childBody = static_cast<ndMeshBodyKinematic*>(*body);
+								ndMeshBodyKinematic* const kinBody = static_cast<ndMeshBodyKinematic*>(*parentBody);
+								ndVector parentMass(kinBody->m_invMass.Reciproc());
+								ndVector massMass(childBody->m_invMass.Reciproc());
+								if (massMass.m_w < m_massRatio * parentMass.m_w)
+								{
+									ndFloat32 scale = m_massRatio * parentMass.m_w / massMass.m_w;
+									massMass = massMass.Scale(scale);
+									childBody->m_invMass = massMass.Reciproc();
+									balanced = false;
+								}
+							}
+						}
+					}
+				};
+				m_owner->GetMesh()->NodeIterator(CheckMassRatio);
 			}
-		};
-		m_owner->GetMesh()->NodeIterator(SetBodyMass);
-		m_owner->m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(*m_owner, *m_owner->m_currentSelection)));
+			m_owner->m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(*m_owner, *m_owner->m_currentSelection)));
+		}
 	}
 
 	ImGui::End();

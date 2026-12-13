@@ -115,25 +115,10 @@ void ndJointSlider::GetLimits(ndFloat32& minLimit, ndFloat32& maxLimit) const
 	maxLimit = m_axis.m_maxLimit;
 }
 
-//bool ndJointSlider::GetMaxForceState() const
-//{
-//	return m_forceState ? true : false;
-//}
-//
-//void ndJointSlider::SetMaxForceState(bool state)
-//{
-//	m_forceState = state ? true : false;
-//}
-//
-//ndFloat32 ndJointSlider::GetMaxForce() const
-//{
-//	return m_maxForce;
-//}
-//
-//void ndJointSlider::SetMaxForce(ndFloat32 force)
-//{
-//	m_maxForce = ndClamp(force, ndFloat32(0.1f), D_LCP_MAX_VALUE);
-//}
+bool ndJointSlider::GetJointHitLimits() const
+{
+	return m_axis.m_hitLimits ? true : false;
+}
 
 void ndJointSlider::SetAsMotor(ndFloat32 speed, ndFloat32 maxForce)
 {
@@ -317,7 +302,7 @@ void ndJointSlider::JacobianDerivative(ndConstraintDescritor& desc)
 	ApplyBaseRows(desc, matrix0, matrix1);
 
 	SubmitLimits(desc, matrix0, matrix1);
-	if (m_axis.m_springDamperRegularizer && ((m_axis.m_springK > ndFloat32(0.0f)) || (m_axis.m_damperC > ndFloat32(0.0f))))
+	if ((m_axis.m_springDamperRegularizer > ndFloat32(1.0e-7f)) && ((m_axis.m_springK > ndFloat32(0.0f)) || (m_axis.m_damperC > ndFloat32(0.0f))))
 	{
 		SubmitSpringDamper(desc, matrix0, matrix1);
 	}

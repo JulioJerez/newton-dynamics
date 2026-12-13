@@ -65,9 +65,13 @@ ndMesh::ndMesh()
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
+	,m_primitiveType(m_none)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
+	m_primitiveParameters.m_box.m_x = 0.0f;
+	m_primitiveParameters.m_box.m_y = 0.0f;
+	m_primitiveParameters.m_box.m_z = 0.0f;
 }
 
 ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
@@ -86,11 +90,17 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
+	,m_primitiveType(m_none)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
+	m_primitiveParameters.m_box.m_x = 0.0f;
+	m_primitiveParameters.m_box.m_y = 0.0f;
+	m_primitiveParameters.m_box.m_z = 0.0f;
+
 	if (m_mesh->GetVertexCount())
 	{
+		m_primitiveType = m_polygonalMesh;
 		switch (mapping)
 		{
 			//case m_capsule:
@@ -124,7 +134,11 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 			//	}
 			//	break;
 			//}
-			case m_box:
+
+			case m_boxMesh_uv:
+			case m_capsuleMesh_uv:
+			case m_sphericalMesh_uv: 
+			case m_cylindricalMesh_uv:
 			default:
 			{
 				m_mesh->UniformBoxMapping(0, ndGetIdentityMatrix());
@@ -155,6 +169,8 @@ ndMesh::ndMesh(const ndMesh& src)
 	,m_customProperties()
 	,m_boneTarget(src.m_boneTarget)
 	,m_type(src.m_type)
+	,m_primitiveType(src.m_primitiveType)
+	,m_primitiveParameters(src.m_primitiveParameters)
 	,m_assetToolFlags(src.m_assetToolFlags)
 	,m_isVisible(src.m_isVisible)
 {
@@ -239,6 +255,16 @@ const ndCollidingPairs* ndMesh::GetAsCollidingPairs() const
 	return nullptr;
 }
 
+ndRenderMaterials* ndMesh::GetAsRenderMaterials()
+{
+	return nullptr;
+}
+
+const ndRenderMaterials* ndMesh::GetAsRenderMaterials() const
+{
+	return nullptr;
+}
+
 void ndMesh::AddChild(const ndSharedPtr<ndMesh>& child)
 {
 	ndAssert(!child->m_parent);
@@ -312,6 +338,52 @@ void ndMesh::SetNodeType(ndNodeType type)
 {
 	m_type = type;
 }
+
+ndMesh::ndGeometryPrimitiveType ndMesh::GetGeometryPrimitiveType() const
+{
+	return m_primitiveType;
+}
+
+void ndMesh::SetGeometryPrimitiveType(ndGeometryPrimitiveType type)
+{
+	m_primitiveType = type;
+}
+
+const char* ndMesh::GetPrimitiveType(ndGeometryPrimitiveType type) const
+{
+	switch(type)
+	{
+		case m_cube:
+			return "cube";
+		case m_cone:
+			return "cone";
+		case m_sphere:
+			return "sphere";
+		case m_capsule:
+			return "capsule";
+		case m_cylinder:
+			return "cylinder";
+		case m_convexHull:
+			return "convexHull";
+		case m_champheredCylinder:
+			return "champheredCylinder";
+		case m_polygonalMesh:
+			return "polygonalMesh";
+		default:;
+	}
+	return "none";
+}
+
+ndMesh::ndPrimitveTypeParameters ndMesh::GetPrimitiveTypeParameters() const
+{
+	return m_primitiveParameters;
+}
+
+void ndMesh::SetPrimitiveTypeParameters(ndPrimitveTypeParameters parameters)
+{
+	m_primitiveParameters = parameters;
+}
+
 
 bool ndMesh::GetVisibility() const
 {
@@ -427,6 +499,7 @@ bool ndMesh::operator==(const ndMesh& other) const
 	test = test && (m_matrix * other.m_matrix.OrthoInverse()).TestIdentity();
 	test = test && (m_geometryMatrix * other.m_geometryMatrix.OrthoInverse()).TestIdentity();
 	test = test && (m_type * other.m_type);
+	test = test && (m_primitiveType * other.m_primitiveType);
 	test = test && (m_parent * other.m_parent);
 
 	const ndVector target(m_boneTarget - other.m_boneTarget);
@@ -500,7 +573,7 @@ const ndCloseLoopConstraints* ndMesh::GetLoopJoints() const
 	const ndMesh* mesh = GetRoot()->FindByName(ndCloseLoopConstraints::StaticClassName());
 	if (!mesh)
 	{
-		ndMesh* const rootNode = ((ndMesh*)this)->GetRoot();
+		ndMesh* const rootNode = const_cast<ndMesh*>(this)->GetRoot();
 		ndAssert(rootNode);
 		ndSharedPtr<ndMesh> loops(new ndCloseLoopConstraints());
 		loops->m_parent = rootNode;
@@ -536,7 +609,7 @@ const ndCollidingPairs* ndMesh::GetCollingPairs() const
 	ndMesh* mesh = GetRoot()->FindByName(ndCollidingPairs::StaticClassName());
 	if (!mesh)
 	{
-		ndMesh* const rootNode = ((ndMesh*)this)->GetRoot();
+		ndMesh* const rootNode = const_cast<ndMesh*>(this)->GetRoot();
 		ndAssert(rootNode);
 		ndSharedPtr<ndMesh> pairs(new ndCollidingPairs());
 		pairs->m_parent = rootNode;
@@ -564,6 +637,22 @@ void ndMesh::SetCollidingSubSelection(const ndMesh* const node0, const ndMesh* c
 	ndSharedPtr<ndMeshCollidingPair> newPair(new ndMeshCollidingPair(node0, node1));
 	mesh->m_collidingPairs.Append(newPair);
 }
+
+ndRenderMaterials* ndMesh::GetRenderMaterials()
+{
+	ndMesh* mesh = GetRoot()->FindByName(ndRenderMaterials::StaticClassName());
+	if (!mesh)
+	{
+		ndMesh* const rootNode = GetRoot();
+		ndAssert(rootNode);
+		ndSharedPtr<ndMesh> materials(new ndRenderMaterials());
+		materials->m_parent = rootNode;
+		materials->m_selfChildNode = rootNode->m_children.Addtop(materials);
+		mesh = materials->GetRenderMaterials();
+	}
+	return mesh->GetAsRenderMaterials();
+}
+
 
 ndSharedPtr<ndMesh> ndMesh::GetSharedPtr() const
 {
@@ -596,7 +685,7 @@ const ndMesh* ndMesh::GetRoot() const
 
 ndMesh* ndMesh::FindByName(const ndString& name) const
 {
-	ndMesh* const self = (ndMesh*)this;
+	ndMesh* const self = const_cast<ndMesh*>(this);
 	for (ndMesh* node = self->IteratorFirst(); node; node = node->IteratorNext(self))
 	{
 		if (name.CompareIgnoreCase(node->m_name))
@@ -615,7 +704,7 @@ ndMesh* ndMesh::FindByClosestMatch(const ndString& name) const
 		ndString lowerCaseName(name);
 		lowerCaseName.ToLower();
 
-		ndMesh* const self = (ndMesh*)this;
+		ndMesh* const self = const_cast<ndMesh*>(this);
 		for (ndMesh* node = self->IteratorFirst(); node; node = node->IteratorNext(self))
 		{
 			ndString nodeName(node->m_name);
@@ -687,6 +776,8 @@ ndMatrix ndMesh::CalculateGlobalMatrix(ndMesh* const parent) const
 
 void ndMesh::ApplyTransform(const ndMatrix& transform)
 {
+	GetLoopJoints()->ApplySaveGlobalTransform(transform);
+
 	auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rotation)
 	{
 		ndMatrix scaleMatrix(ndGetIdentityMatrix());
@@ -738,27 +829,58 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 		scaleMatrix[2][2] = scale[2];
 		parentMatrix = axis * scaleMatrix;
 
-		// calculate geomtry transform
-		ndMatrix newTransformGeo(node->GetGeometryMatrix() * parentMatrix);
-
-		ndVector scaleGeo;
-		ndMatrix axisGeo;
-		ndMatrix orthoMatrixGeo;
-		newTransformGeo.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
-		node->SetGeometryMatrix(orthoMatrixGeo);
-
-		ndMatrix scaleMatrixGeo(ndGetIdentityMatrix());
-		scaleMatrixGeo[0][0] = scaleGeo[0];
-		scaleMatrixGeo[1][1] = scaleGeo[1];
-		scaleMatrixGeo[2][2] = scaleGeo[2];
-		newTransformGeo = axisGeo * scaleMatrixGeo;
-
-		node->SetBoneTarget(newTransformGeo.TransformVector(node->GetBoneTarget()));
-
-		ndSharedPtr<ndMeshEffect> mesh (node->GetGeometry());
-		if (mesh)
+		if (node->GetRigidBody())
 		{
-			mesh->ApplyTransform(newTransformGeo);
+			node->GetRigidBody()->ApplyTransform(parentMatrix);
+		}
+
+		if (node->GetJoint())
+		{
+			ndAssert(0);
+		}
+
+		// calculate geometry transform
+		{
+			ndMatrix newTransformGeo(node->GetGeometryMatrix() * parentMatrix);
+
+			ndVector scaleGeo;
+			ndMatrix axisGeo;
+			ndMatrix orthoMatrixGeo;
+			newTransformGeo.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
+			node->SetGeometryMatrix(orthoMatrixGeo);
+
+			ndMatrix scaleMatrixGeo(ndGetIdentityMatrix());
+			scaleMatrixGeo[0][0] = scaleGeo[0];
+			scaleMatrixGeo[1][1] = scaleGeo[1];
+			scaleMatrixGeo[2][2] = scaleGeo[2];
+			newTransformGeo = axisGeo * scaleMatrixGeo;
+
+			node->SetBoneTarget(newTransformGeo.TransformVector(node->GetBoneTarget()));
+			ndSharedPtr<ndMeshEffect> mesh(node->GetGeometry());
+			if (mesh)
+			{
+				mesh->ApplyTransform(newTransformGeo);
+			}
+		}
+
+		switch (node->m_primitiveType)
+		{
+			case m_cube:
+				node->m_primitiveParameters.m_box.m_x *= scale.m_x;
+				node->m_primitiveParameters.m_box.m_y *= scale.m_y;
+				node->m_primitiveParameters.m_box.m_z *= scale.m_z;
+				break;
+
+			case m_sphere:
+				node->m_primitiveParameters.m_sphere.m_radius *= scale.m_x;
+				break;
+
+			case m_none:
+			case m_polygonalMesh:
+				//do nothing
+				break;
+			default:;
+				ndAssert(0);
 		}
 
 		ndMesh::ndCurve& positCurve = node->GetPositCurve();
@@ -807,6 +929,8 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 			basePoseMatrix.PushBack(parentBasePoseMatrix);
 		}
 	}
+
+	GetLoopJoints()->CalculateLocalTransform();
 }
 
 void ndMesh::ApplyBonesRotation(const ndMatrix& rotation)
@@ -841,15 +965,15 @@ void ndMesh::ApplyBonesRotation(const ndMatrix& rotation)
 				scaleValue.m_y = 1.0f;
 				scaleValue.m_z = 1.0f;
 
-				auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rotation)
+				auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& posit, const ndCurveValue& rot)
 				{
 					ndMatrix scaleMatrix(ndGetIdentityMatrix());
 					scaleMatrix[0][0] = scale.m_x;
 					scaleMatrix[1][1] = scale.m_y;
 					scaleMatrix[2][2] = scale.m_z;
-					ndMatrix matrix(scaleMatrix * ndPitchMatrix(rotation.m_x) * ndYawMatrix(rotation.m_y) * ndRollMatrix(rotation.m_z));
-					matrix.m_posit = ndVector(position.m_x, position.m_y, position.m_z, 1.0f);
-					return matrix;
+					ndMatrix localMatrix(scaleMatrix * ndPitchMatrix(rot.m_x) * ndYawMatrix(rot.m_y) * ndRollMatrix(rot.m_z));
+					localMatrix.m_posit = ndVector(posit.m_x, posit.m_y, posit.m_z, ndFloat32(1.0f));
+					return localMatrix;
 				};
 
 				for (ndInt32 i = 0; i < positCurve.GetCount(); ++i)
@@ -890,36 +1014,37 @@ void ndMesh::ApplyPivotsRotation(const ndMatrix& rotation)
 	ndAssert(rotation.TestOrthogonal());
 	const ndMatrix invRotation(rotation.OrthoInverse());
 
+	ndAssert(0);
 	auto PivotRotation = [&rotation, &invRotation](ndMesh* const node)
 	{
-		auto ApplyChildTransforms = [&rotation, &invRotation](ndMesh* const node)
+		auto ApplyChildTransforms = [&rotation, &invRotation](ndMesh* const nodePtr)
 		{
-			node->SetBasePoseMatrix(rotation * node->GetBasePoseMatrix());
+			nodePtr->SetBasePoseMatrix(rotation * nodePtr->GetBasePoseMatrix());
 
-			const ndMatrix geoMatrix(node->GetGeometryMatrix());
+			const ndMatrix geoMatrix(nodePtr->GetGeometryMatrix());
 			const ndMatrix rotatedGeoMatrix(geoMatrix * invRotation);
-			node->SetGeometryMatrix(rotatedGeoMatrix);
-			node->SetBoneTarget(invRotation.TransformVector(node->GetBoneTarget()));
+			nodePtr->SetGeometryMatrix(rotatedGeoMatrix);
+			nodePtr->SetBoneTarget(invRotation.TransformVector(nodePtr->GetBoneTarget()));
 
-			ndMesh::ndCurve& positCurve = node->GetPositCurve();
-			ndMesh::ndCurve& rotationCurve = node->GetRotationCurve();
+			ndMesh::ndCurve& positCurve = nodePtr->GetPositCurve();
+			ndMesh::ndCurve& rotationCurve = nodePtr->GetRotationCurve();
 			if (positCurve.GetCount() || rotationCurve.GetCount())
 			{
-				ndMesh::ndCurve::ndNode* positNode = node->GetPositCurve().GetFirst();
-				ndMesh::ndCurve::ndNode* rotationNode = node->GetRotationCurve().GetFirst();
+				ndMesh::ndCurve::ndNode* positNode = nodePtr->GetPositCurve().GetFirst();
+				ndMesh::ndCurve::ndNode* rotationNode = nodePtr->GetRotationCurve().GetFirst();
 
 				ndMesh::ndCurveValue scaleValue;
 				scaleValue.m_x = 1.0f;
 				scaleValue.m_y = 1.0f;
 				scaleValue.m_z = 1.0f;
 
-				auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rotation)
+				auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rot)
 				{
 					ndMatrix scaleMatrix(ndGetIdentityMatrix());
 					scaleMatrix[0][0] = scale.m_x;
 					scaleMatrix[1][1] = scale.m_y;
 					scaleMatrix[2][2] = scale.m_z;
-					ndMatrix matrix(scaleMatrix * ndPitchMatrix(rotation.m_x) * ndYawMatrix(rotation.m_y) * ndRollMatrix(rotation.m_z));
+					ndMatrix matrix(scaleMatrix * ndPitchMatrix(rot.m_x) * ndYawMatrix(rot.m_y) * ndRollMatrix(rot.m_z));
 					matrix.m_posit = ndVector(position.m_x, position.m_y, position.m_z, 1.0f);
 					return matrix;
 				};
@@ -946,11 +1071,11 @@ void ndMesh::ApplyPivotsRotation(const ndMatrix& rotation)
 				}
 			}
 
-			ndSharedPtr<ndMeshBody>& body(node->GetRigidBody());
+			ndSharedPtr<ndMeshBody>& body(nodePtr->GetRigidBody());
 			if (body)
 			{
 				// scale center of mass
-				ndMeshBodyDynamic* const dynBody = (ndMeshBodyDynamic*)*body;
+				ndMeshBodyDynamic* const dynBody = static_cast<ndMeshBodyDynamic*>(*body);
 				dynBody->m_localCentreOfMass = invRotation.RotateVector(dynBody->m_localCentreOfMass);
 
 				// scale the diagonal inertia matrix (assume of box pinciapl axis)
@@ -978,7 +1103,7 @@ void ndMesh::ApplyPivotsRotation(const ndMatrix& rotation)
 				ndMeshShapeInstance& shapeInstance = dynBody->m_shapeInstance;
 				shapeInstance.m_localMatrix = shapeInstance.m_localMatrix * invRotation;
 
-				ndSharedPtr<ndMeshJoint>& joint(node->GetJoint());
+				ndSharedPtr<ndMeshJoint>& joint(nodePtr->GetJoint());
 				if (joint)
 				{
 					joint->m_localFrame0 = rotation * joint->m_localFrame0 * invRotation;
@@ -1010,13 +1135,14 @@ void ndMesh::ApplyCoordinateRotation(const ndMatrix& rotation)
 	ndAssert(rotation.TestOrthogonal());
 	const ndMatrix invRotation(rotation.OrthoInverse());
 
+	ndAssert(0);
 	auto CoordinateRotation = [&rotation, &invRotation](ndMesh* const node)
 	{
-		const ndMatrix matrix(node->m_matrix);
+		const ndMatrix nodeMatrix(node->m_matrix);
 		const ndMatrix basePoseMatrix(node->m_basePoseMatrix);
 		const ndMatrix geoMatrix(node->GetGeometryMatrix());
 
-		const ndMatrix rotatedMatrix(invRotation * matrix * rotation);
+		const ndMatrix rotatedMatrix(invRotation * nodeMatrix * rotation);
 		const ndMatrix rotatedGeoMatrix(invRotation * geoMatrix * rotation);
 		const ndMatrix rotatedBasePoseMatrix(invRotation * basePoseMatrix * rotation);
 
@@ -1043,13 +1169,13 @@ void ndMesh::ApplyCoordinateRotation(const ndMatrix& rotation)
 			scaleValue.m_y = 1.0f;
 			scaleValue.m_z = 1.0f;
 
-			auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rotation)
+			auto GetKeyframe = [](const ndCurveValue& scale, const ndCurveValue& position, const ndCurveValue& rot)
 			{
 				ndMatrix scaleMatrix(ndGetIdentityMatrix());
 				scaleMatrix[0][0] = scale.m_x;
 				scaleMatrix[1][1] = scale.m_y;
 				scaleMatrix[2][2] = scale.m_z;
-				ndMatrix matrix(scaleMatrix * ndPitchMatrix(rotation.m_x) * ndYawMatrix(rotation.m_y) * ndRollMatrix(rotation.m_z));
+				ndMatrix matrix(scaleMatrix * ndPitchMatrix(rot.m_x) * ndYawMatrix(rot.m_y) * ndRollMatrix(rot.m_z));
 				matrix.m_posit = ndVector(position.m_x, position.m_y, position.m_z, 1.0f);
 				return matrix;
 			};
@@ -1085,7 +1211,7 @@ void ndMesh::ApplyCoordinateRotation(const ndMatrix& rotation)
 		if (body)
 		{
 			// scale center of mass
-			ndMeshBodyDynamic* const dynBody = (ndMeshBodyDynamic*)*body;
+			ndMeshBodyDynamic* const dynBody = static_cast<ndMeshBodyDynamic*>(*body);
 			dynBody->m_localCentreOfMass = rotation.RotateVector(dynBody->m_localCentreOfMass);
 
 			// scale the diagonal inertia matrix (assume of box pinciapl axis)
@@ -1133,13 +1259,6 @@ ndMatrix ndMesh::CalculateLocalMatrix(ndVector& sizeOut) const
 	sizeOut.m_z = ndFloat32(0.5f);
 	sizeOut.m_w = ndFloat32(0.0f);
 
-	//ndMatrix localAxis(ndGetIdentityMatrix());
-	//if (GetRigidBody())
-	//{
-	//	const ndMeshBodyKinematic* const body = (ndMeshBodyKinematic*)*GetRigidBody();
-	//	localAxis = body->m_shapeInstance.m_localMatrix;
-	//	localAxis.m_posit = ndVector::m_wOne;
-	//}
 	ndMatrix matrix(ndGetIdentityMatrix());
 	if (meshEffect)
 	{
@@ -1194,7 +1313,7 @@ void ndMesh::CalculateAabb(const ndMatrix& matrix, ndVector& p0, ndVector& p1) c
 			}
 		}
 	};
-	((ndMesh*)this)->NodeIterator(GetAabb);
+	const_cast<ndMesh*>(this)->NodeIterator(GetAabb);
 	if ((p1.m_x - p0.m_x) < ndFloat32(0.0f))
 	{
 		p0 = ndVector::m_zero;
@@ -1287,7 +1406,7 @@ ndSharedPtr<ndShapeInstance> ndMesh::CreateCollisionTire()
 ndSharedPtr<ndShapeInstance> ndMesh::CreateCollisionConvex()
 {
 	ndAssert(*m_mesh);
-	ndSharedPtr<ndShapeInstance>shape(m_mesh->CreateConvexCollision(1.0e-3f));
+	ndSharedPtr<ndShapeInstance>shape(m_mesh->CreateConvexCollision(ndFloat64(1.0e-3f)));
 	if (!(*shape))
 	{
 		shape = ndSharedPtr<ndShapeInstance>(new ndShapeInstance(new ndShapeNull()));
@@ -1310,7 +1429,7 @@ ndSharedPtr<ndShapeInstance> ndMesh::CreateCollisionConvexApproximation(bool low
 		meshPoints.PushBack(ndReal(pointsBuffer[i * pointsStride + 2]));
 	}
 	
-	ndArray<ndInt32> indices;
+	ndArray<uint32_t> indices;
 	ndInt32 mark = m_mesh->IncLRU();
 	ndPolyhedra::Iterator iter(**m_mesh);
 	for (iter.Begin(); iter; iter++)
@@ -1320,16 +1439,16 @@ ndSharedPtr<ndShapeInstance> ndMesh::CreateCollisionConvexApproximation(bool low
 		{
 			ndEdge* ptr = face;
 			ptr->m_mark = mark;
-			indices.PushBack(ptr->m_incidentVertex);
+			indices.PushBack(uint32_t(ptr->m_incidentVertex));
 	
 			ptr = ptr->m_next;
 			ptr->m_mark = mark;
-			indices.PushBack(ptr->m_incidentVertex);
+			indices.PushBack(uint32_t(ptr->m_incidentVertex));
 	
 			ptr = ptr->m_next;
 			do
 			{
-				indices.PushBack(ptr->m_incidentVertex);
+				indices.PushBack(uint32_t(ptr->m_incidentVertex));
 				ptr->m_mark = mark;
 	
 				ptr = ptr->m_next;
@@ -1339,8 +1458,8 @@ ndSharedPtr<ndShapeInstance> ndMesh::CreateCollisionConvexApproximation(bool low
 	
 	ndSharedPtr<nd::VHACD::IVHACD> interfaceVHACD (nd::VHACD::CreateVHACD());
 	nd::VHACD::IVHACD::Parameters paramsVHACD;
-	paramsVHACD.m_concavityToVolumeWeigh = lowDetail ? 1.0f : 0.5f;
-	interfaceVHACD->Compute(&meshPoints[0], uint32_t(meshPoints.GetCount() / 3), (uint32_t*)&indices[0], uint32_t(indices.GetCount() / 3), paramsVHACD);
+	paramsVHACD.m_concavityToVolumeWeigh = ndFloat64(lowDetail ? 1.0f : 0.5f);
+	interfaceVHACD->Compute(&meshPoints[0], uint32_t(meshPoints.GetCount() / 3), &indices[0], uint32_t(indices.GetCount() / 3), paramsVHACD);
 	
 	ndSharedPtr<ndShapeInstance> compoundShapeInstance(new ndShapeInstance(new ndShapeCompound()));
 	ndShapeCompound* const compoundShape = compoundShapeInstance->GetShape()->GetAsShapeCompound();
@@ -1636,98 +1755,171 @@ ndSharedPtr<ndJointBilateralConstraint> ndMesh::CreateJoint()
 	return joint;
 }
 
-ndCloseLoopConstraints::ndCloseLoopConstraints()
+ndSharedPtr<ndMeshJoint> ndMesh::LoadJoint(const nd::TiXmlElement* const xmlJoint) const
+{
+	const ndMesh* mesh = this;
+	const char* const constructor = xmlGetString(xmlJoint, "constructor");
+	ndSharedPtr<ndMeshJoint> joint(new ndMeshJointFix6dof(mesh));
+
+	if (strcmp(constructor, ndMeshJointHinge::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointHinge(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointCylinder::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointCylinder(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointRoller::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointRoller(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointDoubleHinge::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointDoubleHinge(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointSpherical::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointSpherical(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointWheel::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointWheel(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointVehicleTireJoint::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleTireJoint(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointSlider::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointSlider(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointFix6dof::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointFix6dof(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointIk6DofEffector::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointIk6DofEffector(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointIkSwivelPositionEffector::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointIkSwivelPositionEffector(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointPlane::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointPlane(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointGear::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointGear(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointVehicleDifferentialAxle::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleDifferentialAxle(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointVehicleTorsionBar::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleTorsionBar(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointVehicleDifferential::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleDifferential(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointVehicleMotor::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleMotor(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointVehicleGearBox::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleGearBox(mesh));
+	}
+	else
+	{
+		ndAssert(0);
+	}
+
+	joint->DeserializeFromXml(xmlJoint);
+	return joint;
+}
+
+ndSharedPtr<ndMeshTransformModifier> ndMesh::LoadModifier(const nd::TiXmlElement* const xmlModifier) const
+{
+	ndSharedPtr<ndMeshTransformModifier> modifier(nullptr);
+
+	const char* const constructor = xmlGetString(xmlModifier, "constructor");
+	if (strcmp(constructor, ndMeshTransformModifierLookAt::StaticClassName()) == 0)
+	{
+		modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierLookAt(this, nullptr));
+		modifier->DeserializeFromXml(xmlModifier);
+	}
+	else if (strcmp(constructor, ndMeshTransformModifierTwoLinksIK::StaticClassName()) == 0)
+	{
+		modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierTwoLinksIK(this, nullptr));
+		modifier->DeserializeFromXml(xmlModifier);
+	}
+	else
+	{
+		ndAssert(0);
+	}
+
+	return modifier;
+}
+
+// ********************************************************
+//
+// ********************************************************
+ndRenderMaterials::ndRenderMaterials()
 	:ndMesh()
-	,m_loopJoints()
+	,m_materialList()
 {
-	SetName(ndCloseLoopConstraints::StaticClassName());
+	SetName(ndRenderMaterials::StaticClassName());
 }
 
-ndCloseLoopConstraints::ndCloseLoopConstraints(const ndCloseLoopConstraints& src)
-	:ndMesh(src)
-	,m_loopJoints()
-{
-	const ndMesh* const root = src.GetRoot();
-	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptr = src.m_loopJoints.GetFirst(); ptr; ptr = ptr->GetNext())
-	{
-		ndSharedPtr<ndMeshLoopJoint>& srcLoop = ptr->GetInfo();
-
-		const ndSharedPtr<ndMeshJoint> joint(srcLoop->m_joint->Duplicate());
-		ndMesh* const childReference = root->FindByName(srcLoop->m_childNode->GetName());
-		ndMesh* const parentdReference = root->FindByName(srcLoop->m_parentNode->GetName());
-		ndSharedPtr<ndMeshLoopJoint> loopJoint(new ndMeshLoopJoint(this, joint, childReference, parentdReference));
-		m_loopJoints.Append(loopJoint);
-	}
-}
-
-ndMesh* ndCloseLoopConstraints::GetAsMesh()
+ndMesh* ndRenderMaterials::GetAsMesh()
 {
 	return nullptr;
 }
 
-const ndMesh* ndCloseLoopConstraints::GetAsMesh() const
+const ndMesh* ndRenderMaterials::GetAsMesh() const
 {
 	return nullptr;
 }
 
-ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints()
-{
-	return this;
-}
-
-const ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints() const
-{
-	return this;
-}
-
-void ndCloseLoopConstraints::UpdateNames()
-{
-	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	{
-		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
-		loop->UpdateName();
-	}
-}
-
-ndMesh* ndCloseLoopConstraints::CreateClone() const
-{
-	const ndCloseLoopConstraints* const self = GetAsCloseLoopConstraints();
-	ndAssert(self);
-	return new ndCloseLoopConstraints(*self);
-}
-
-void ndCloseLoopConstraints::CreateCloneFixDependencies()
-{
-	ndMesh::CreateCloneFixDependencies();
-
-	const ndMesh* const root = GetRoot();
-	//ndCloseLoopConstraints* const loopList = GetAsCloseLoopConstraints();
-	//for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = loopList->m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
-	{
-		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
-		ndMesh* const childReference = root->FindByName(loop->m_childNode->GetName());
-		ndMesh* const parentdReference = root->FindByName(loop->m_parentNode->GetName());
-		ndAssert(childReference);
-		ndAssert(parentdReference);
-		loop->m_childNode = childReference;
-		loop->m_parentNode = parentdReference;
-		loop->m_joint->DuplicateFixDependencies(root);
-	}
-}
-
-bool ndCloseLoopConstraints::operator==(const ndMesh& other) const
+bool ndRenderMaterials::operator==(const ndMesh& other) const
 {
 	bool test = ndMesh::operator==(other);
 	ndAssert(0);
 	return test;
 }
 
+ndRenderMaterials* ndRenderMaterials::GetAsRenderMaterials()
+{
+	return this;
+}
+
+const ndRenderMaterials* ndRenderMaterials::GetAsRenderMaterials() const
+{
+	return this;
+}
+
+void ndRenderMaterials::CreateCloneFixDependencies()
+{
+	ndAssert(0);
+}
+
+ndMesh* ndRenderMaterials::CreateClone() const
+{
+	ndAssert(0);
+	return nullptr;
+}
+
+// ********************************************************
+//
+// ********************************************************
 ndCollidingPairs::ndCollidingPairs()
 	:ndMesh()
-	,m_collidingPairs()
+	, m_collidingPairs()
 {
-	//SetName(ND_MESH_COLLIDING_PAIRS);
 	SetName(ndCollidingPairs::StaticClassName());
 }
 
@@ -1807,108 +1999,122 @@ const ndCollidingPairs* ndCollidingPairs::GetAsCollidingPairs() const
 	return this;
 }
 
-ndSharedPtr<ndMeshJoint> ndMesh::LoadJoint(const nd::TiXmlElement* const xmlJoint) const
+// ********************************************************************
+//
+// ********************************************************************
+ndCloseLoopConstraints::ndCloseLoopConstraints()
+	:ndMesh()
+	, m_loopJoints()
 {
-	const ndMesh* mesh = this;
-	const char* const constructor = xmlGetString(xmlJoint, "constructor");
-	ndSharedPtr<ndMeshJoint> joint(new ndMeshJointFix6dof(mesh));
-
-	if (strcmp(constructor, ndMeshJointHinge::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointHinge(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointCylinder::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointCylinder(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointRoller::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointRoller(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointDoubleHinge::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointDoubleHinge(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointSpherical::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointSpherical(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointWheel::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointWheel(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointVehicleTireJoint::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleTireJoint(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointSlider::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointSlider(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointFix6dof::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointFix6dof(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointIkSwivelPositionEffector::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointIkSwivelPositionEffector(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointPlane::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointPlane(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointGear::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointGear(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointVehicleDifferentialAxle::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleDifferentialAxle(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointVehicleTorsionBar::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleTorsionBar(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointVehicleDifferential::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleDifferential(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointVehicleMotor::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleMotor(mesh));
-	}
-	else if (strcmp(constructor, ndMeshJointVehicleGearBox::StaticClassName()) == 0)
-	{
-		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleGearBox(mesh));
-	}
-	else
-	{
-		ndAssert(0);
-	}
-
-	joint->DeserializeFromXml(xmlJoint);
-	return joint;
+	SetName(ndCloseLoopConstraints::StaticClassName());
 }
 
-ndSharedPtr<ndMeshTransformModifier> ndMesh::LoadModifier(const nd::TiXmlElement* const xmlModifier) const
+ndCloseLoopConstraints::ndCloseLoopConstraints(const ndCloseLoopConstraints& src)
+	:ndMesh(src)
+	,m_loopJoints()
 {
-	ndSharedPtr<ndMeshTransformModifier> modifier(nullptr);
+	const ndMesh* const root = src.GetRoot();
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptr = src.m_loopJoints.GetFirst(); ptr; ptr = ptr->GetNext())
+	{
+		ndSharedPtr<ndMeshLoopJoint>& srcLoop = ptr->GetInfo();
 
-	const char* const constructor = xmlGetString(xmlModifier, "constructor");
-	if (strcmp(constructor, ndMeshTransformModifierLookAt::StaticClassName()) == 0)
-	{
-		modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierLookAt(this, nullptr));
-		modifier->DeserializeFromXml(xmlModifier);
+		const ndSharedPtr<ndMeshJoint> joint(srcLoop->m_joint->Duplicate());
+		ndMesh* const childReference = root->FindByName(srcLoop->m_childNode->GetName());
+		ndMesh* const parentdReference = root->FindByName(srcLoop->m_parentNode->GetName());
+		ndSharedPtr<ndMeshLoopJoint> loopJoint(new ndMeshLoopJoint(this, joint, childReference, parentdReference));
+		m_loopJoints.Append(loopJoint);
 	}
-	else if (strcmp(constructor, ndMeshTransformModifierTwoLinksIK::StaticClassName()) == 0)
-	{
-		modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierTwoLinksIK(this, nullptr));
-		modifier->DeserializeFromXml(xmlModifier);
-	}
-	else
-	{
-		ndAssert(0);
-	}
+}
 
-	return modifier;
+ndMesh* ndCloseLoopConstraints::GetAsMesh()
+{
+	return nullptr;
+}
+
+const ndMesh* ndCloseLoopConstraints::GetAsMesh() const
+{
+	return nullptr;
+}
+
+ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints()
+{
+	return this;
+}
+
+const ndCloseLoopConstraints* ndCloseLoopConstraints::GetAsCloseLoopConstraints() const
+{
+	return this;
+}
+
+void ndCloseLoopConstraints::UpdateNames()
+{
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
+	{
+		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
+		loop->UpdateName();
+	}
+}
+
+ndMesh* ndCloseLoopConstraints::CreateClone() const
+{
+	const ndCloseLoopConstraints* const self = GetAsCloseLoopConstraints();
+	ndAssert(self);
+	return new ndCloseLoopConstraints(*self);
+}
+
+void ndCloseLoopConstraints::CreateCloneFixDependencies()
+{
+	ndMesh::CreateCloneFixDependencies();
+
+	const ndMesh* const root = GetRoot();
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* ptrLoops = m_loopJoints.GetFirst(); ptrLoops; ptrLoops = ptrLoops->GetNext())
+	{
+		ndSharedPtr<ndMeshLoopJoint>& loop = ptrLoops->GetInfo();
+		ndMesh* const childReference = root->FindByName(loop->m_childNode->GetName());
+		ndMesh* const parentdReference = root->FindByName(loop->m_parentNode->GetName());
+		ndAssert(childReference);
+		ndAssert(parentdReference);
+		loop->m_childNode = childReference;
+		loop->m_parentNode = parentdReference;
+		loop->m_joint->DuplicateFixDependencies(root);
+	}
+}
+
+void ndCloseLoopConstraints::ApplySaveGlobalTransform(const ndMatrix& transform)
+{
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* node = m_loopJoints.GetFirst(); node; node = node->GetNext())
+	{
+		ndMeshLoopJoint* const loopJoint = *node->GetInfo();
+		ndMeshJoint* const joint = *loopJoint->m_joint;
+		joint->m_localFrame0 = joint->m_localFrame0 * loopJoint->m_childNode->CalculateGlobalMatrix() * transform;
+		joint->m_localFrame1 = joint->m_localFrame1 * loopJoint->m_parentNode->CalculateGlobalMatrix() * transform;
+	}
+}
+
+bool ndCloseLoopConstraints::operator==(const ndMesh& other) const
+{
+	bool test = ndMesh::operator==(other);
+	ndAssert(0);
+	return test;
+}
+
+void ndCloseLoopConstraints::CalculateLocalTransform()
+{
+	auto CalculateLocalFrame = [](const ndMatrix& globalMatrix, const ndMesh* const node)
+	{
+		ndVector scale;
+		ndMatrix axis;
+		ndMatrix orthoMatrix;
+		const ndMatrix nodeMatrix(node->CalculateGlobalMatrix());
+		globalMatrix.PolarDecomposition(orthoMatrix, scale, axis);
+		return orthoMatrix * nodeMatrix.OrthoInverse();
+	};
+
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* node = m_loopJoints.GetFirst(); node; node = node->GetNext())
+	{
+		ndMeshLoopJoint* const loopJoint = *node->GetInfo();
+		ndMeshJoint* const joint = *loopJoint->m_joint;
+		joint->m_localFrame0 = CalculateLocalFrame(joint->m_localFrame0, *loopJoint->m_childNode);
+		joint->m_localFrame1 = CalculateLocalFrame(joint->m_localFrame1, *loopJoint->m_parentNode);
+	}
 }

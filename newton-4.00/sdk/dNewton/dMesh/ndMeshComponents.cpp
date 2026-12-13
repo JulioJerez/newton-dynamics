@@ -33,6 +33,7 @@
 #include "ndJointCylinder.h"
 #include "ndJointSpherical.h"
 #include "ndMeshComponents.h"
+#include "ndIk6DofEffector.h"
 #include "ndJointDoubleHinge.h"
 #include "ndMultiBodyVehicleMotor.h"
 #include "ndMultiBodyVehicleGearBox.h"
@@ -63,7 +64,7 @@ bool ndMeshBodyDynamic::operator==(const ndMeshBody& other) const
 {
 	bool test = ndMeshBodyKinematic::operator==(other);
 
-	const ndMeshBodyDynamic* const otherBody = (ndMeshBodyDynamic*)&other;
+	const ndMeshBodyDynamic* const otherBody = static_cast<const ndMeshBodyDynamic*>(&other);
 
 	ndVector diff(m_intrinsicDamping - otherBody->m_intrinsicDamping);
 	test = test && diff.DotProduct(diff).GetScalar() < ndFloat32(1.0e-6f);
@@ -91,6 +92,11 @@ ndBody* ndMeshBodyDynamic::CreateObject() const
 	ndBodyDynamic* const body = new ndBodyDynamic();
 	body->Deserialize(this);
 	return body;
+}
+
+void ndMeshBodyDynamic::ApplyTransform(const ndMatrix& matrix)
+{
+	ndMeshBodyKinematic::ApplyTransform(matrix);
 }
 
 ndMeshLoopJoint::ndMeshLoopJoint(const ndCloseLoopConstraints* const owner)
@@ -171,7 +177,7 @@ void ndMeshLoopJoint::DeserializeFromXml(const nd::TiXmlElement* const parent)
 	m_childNode = ndWeakPtr<ndMesh>(m_owner->GetRoot()->FindByName(childName));
 	m_parentNode = ndWeakPtr<ndMesh>(m_owner->GetRoot()->FindByName(parentName));
 
-	const nd::TiXmlElement* const xmlJoint = (nd::TiXmlElement*)parent->FirstChild("joint");
+	const nd::TiXmlElement* const xmlJoint = static_cast<const nd::TiXmlElement*>(parent->FirstChild("joint"));
 	ndAssert(xmlJoint);
 	m_joint = m_owner->LoadJoint(xmlJoint);
 }
@@ -188,7 +194,7 @@ ndMeshJointFix6dof::ndMeshJointFix6dof(const ndMesh* const owner, const ndJointB
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndJointFix6dof::StaticClassName()));
-	const ndJointFix6dof* const fixJoint = (ndJointFix6dof*)joint;
+	const ndJointFix6dof* const fixJoint = static_cast<const ndJointFix6dof*>(joint);
 	m_softness = fixJoint->GetRegularizer();
 	m_maxForce = fixJoint->GetMaxForce();
 	m_maxTorque = fixJoint->GetMaxTorque();
@@ -213,7 +219,7 @@ bool ndMeshJointFix6dof::operator==(const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointFix6dof* const otherJoint = (ndMeshJointFix6dof*)&other;
+		const ndMeshJointFix6dof* const otherJoint = static_cast<const ndMeshJointFix6dof*>(&other);
 		test = test && (m_softness == otherJoint->m_softness);
 		test = test && (m_maxForce == otherJoint->m_maxForce);
 		test = test && (m_maxTorque == otherJoint->m_maxTorque);
@@ -232,6 +238,7 @@ void ndMeshJointFix6dof::SerializeToXml(nd::TiXmlElement* const parent) const
 
 void ndMeshJointFix6dof::DeserializeFromXml(const nd::TiXmlElement* const parent)
 {
+	ndMeshJoint::DeserializeFromXml(parent);
 	m_softness = xmlGetFloat(parent, "softness");
 	m_maxForce = xmlGetFloat(parent, "maxForce");
 	m_maxTorque = xmlGetFloat(parent, "maxTorque");
@@ -248,137 +255,6 @@ ndJointBilateralConstraint* ndMeshJointFix6dof::CreateObject(ndBodyKinematic* co
 	return joint;
 }
 
-ndMeshJointIkSwivelPositionEffector::ndMeshJointIkSwivelPositionEffector(const ndMesh* const owner)
-	:ndMeshJoint(owner)
-{
-}
-
-ndMeshJointIkSwivelPositionEffector::ndMeshJointIkSwivelPositionEffector(const ndMesh* const owner, const ndJointBilateralConstraint* const joint)
-	:ndMeshJoint(owner, joint)
-{
-	ndAssert(joint->IsType(ndIkSwivelPositionEffector::StaticClassName()));
-	const ndIkSwivelPositionEffector* const effector = (ndIkSwivelPositionEffector*)joint;
-	m_restPosition = effector->GetRestPosit();
-
-	m_angularMaxTorque = effector->GetMaxTorque();
-	effector->GetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
-	
-	m_linearMaxForce = effector->GetMaxForce();
-	effector->GetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
-
-	effector->GetWorkSpaceConstraints(m_minWorkSpaceRadio, m_maxWorkSpaceRadio);
-	m_rotationOrder = effector->GetRotationOrder();
-	m_enableSwivelControl = effector->GetSwivelMode();
-}
-
-ndMeshJointIkSwivelPositionEffector::ndMeshJointIkSwivelPositionEffector(const ndMeshJointIkSwivelPositionEffector& other)
-	:ndMeshJoint(other)
-	,m_restPosition(other.m_restPosition)
-	,m_angularSpring(other.m_angularSpring)
-	,m_angularDamper(other.m_angularDamper)
-	,m_angularMaxTorque(other.m_angularMaxTorque)
-	,m_angularRegularizer(other.m_angularRegularizer)
-	,m_linearSpring(other.m_linearSpring)
-	,m_linearDamper(other.m_linearDamper)
-	,m_linearMaxForce(other.m_linearMaxForce)
-	,m_linearRegularizer(other.m_linearRegularizer)
-	,m_minWorkSpaceRadio(other.m_minWorkSpaceRadio)
-	,m_maxWorkSpaceRadio(other.m_maxWorkSpaceRadio)
-	,m_rotationOrder(other.m_rotationOrder)
-	,m_enableSwivelControl(other.m_enableSwivelControl)
-{
-}
-
-ndMeshJoint* ndMeshJointIkSwivelPositionEffector::Duplicate() const
-{
-	return new ndMeshJointIkSwivelPositionEffector(*this);
-}
-
-bool ndMeshJointIkSwivelPositionEffector::operator==(const ndMeshJoint& other) const
-{
-	bool test = ndMeshJoint::operator==(other);
-
-	if (test)
-	{
-		const ndMeshJointIkSwivelPositionEffector* const otherJoint = (ndMeshJointIkSwivelPositionEffector*)&other;
-		test = test && (m_angularSpring == otherJoint->m_angularSpring);
-		test = test && (m_angularDamper == otherJoint->m_angularDamper);
-		test = test && (m_angularMaxTorque == otherJoint->m_angularMaxTorque);
-		test = test && (m_angularRegularizer == otherJoint->m_angularRegularizer);
-
-		test = test && (m_linearSpring == otherJoint->m_linearSpring);
-		test = test && (m_linearDamper == otherJoint->m_linearDamper);
-		test = test && (m_linearMaxForce == otherJoint->m_linearMaxForce);
-		test = test && (m_linearRegularizer == otherJoint->m_linearRegularizer);
-
-		test = test && (m_rotationOrder == otherJoint->m_rotationOrder);
-		test = test && (m_minWorkSpaceRadio == otherJoint->m_minWorkSpaceRadio);
-		test = test && (m_maxWorkSpaceRadio == otherJoint->m_maxWorkSpaceRadio);
-		test = test && (m_enableSwivelControl == otherJoint->m_enableSwivelControl);
-	}
-
-	return test;
-}
-
-void ndMeshJointIkSwivelPositionEffector::SerializeToXml(nd::TiXmlElement* const parent) const
-{
-	ndMeshJoint::SerializeToXml(parent);
-
-	xmlSaveParam(parent, "restPosition", m_restPosition);
-	xmlSaveParam(parent, "angularSpring", m_angularSpring);
-	xmlSaveParam(parent, "angularDamper", m_angularDamper);
-	xmlSaveParam(parent, "angularMaxTorque", m_angularMaxTorque);
-	xmlSaveParam(parent, "angularRegularizer", m_angularRegularizer);
-
-	xmlSaveParam(parent, "linearSpring", m_linearSpring);
-	xmlSaveParam(parent, "linearDamper", m_linearDamper);
-	xmlSaveParam(parent, "linearMaxForce", m_linearMaxForce);
-	xmlSaveParam(parent, "linearRegularizer", m_linearRegularizer);
-	xmlSaveParam(parent, "minWorkSpaceRadio", m_minWorkSpaceRadio);
-	xmlSaveParam(parent, "maxWorkSpaceRadio", m_maxWorkSpaceRadio);
-
-	xmlSaveParam(parent, "rotationOrder", m_rotationOrder);
-	xmlSaveParam(parent, "enableSwivelControl", m_enableSwivelControl);
-}
-
-void ndMeshJointIkSwivelPositionEffector::DeserializeFromXml(const nd::TiXmlElement* const parent)
-{
-	ndMeshJoint::DeserializeFromXml(parent);
-
-	m_restPosition = xmlGetVector3(parent, "restPosition");
-	m_angularSpring = xmlGetFloat(parent, "angularSpring");
-	m_angularDamper = xmlGetFloat(parent, "angularDamper");
-	m_angularMaxTorque = xmlGetFloat(parent, "angularMaxTorque");
-	m_angularRegularizer = xmlGetFloat(parent, "angularRegularizer");
-	
-	m_linearSpring = xmlGetFloat(parent, "linearSpring");
-	m_linearDamper = xmlGetFloat(parent, "linearDamper");
-	m_linearMaxForce = xmlGetFloat(parent, "linearMaxForce");
-	m_linearRegularizer = xmlGetFloat(parent, "linearRegularizer");
-	m_minWorkSpaceRadio = xmlGetFloat(parent, "minWorkSpaceRadio");
-	m_maxWorkSpaceRadio = xmlGetFloat(parent, "maxWorkSpaceRadio");
-	
-	m_rotationOrder = xmlGetInt(parent, "rotationOrder");
-	m_enableSwivelControl = xmlGetInt(parent, "enableSwivelControl") ? true: false;
-}
-
-ndJointBilateralConstraint* ndMeshJointIkSwivelPositionEffector::CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const
-{
-	const ndMatrix pinAndPivotInChild(m_localFrame0 * child->GetMatrix());
-	const ndMatrix pinAndPivotInParent(m_localFrame1 * parent->GetMatrix());
-	ndIkSwivelPositionEffector* const joint = new ndIkSwivelPositionEffector(
-		pinAndPivotInParent, parent, pinAndPivotInChild.m_posit, child);
-
-	joint->SetMaxForce(m_linearMaxForce);
-	joint->SetMaxTorque(m_angularMaxTorque);
-	joint->SetSwivelMode(m_enableSwivelControl);
-	joint->SetWorkSpaceConstraints(m_minWorkSpaceRadio, m_maxWorkSpaceRadio);
-	joint->SetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
-	joint->SetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
-
-	return joint;
-}
-
 ndMeshJointPlane::ndMeshJointPlane(const ndMesh* const owner)
 	:ndMeshJoint(owner)
 {
@@ -388,7 +264,7 @@ ndMeshJointPlane::ndMeshJointPlane(const ndMesh* const owner, const ndJointBilat
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndJointPlane::StaticClassName()));
-	const ndJointPlane* const subJoint = (ndJointPlane*)joint;
+	const ndJointPlane* const subJoint = static_cast<const ndJointPlane*>(joint);
 	m_controlRotation = subJoint->GetEnableControlRotation();
 }
 
@@ -409,7 +285,7 @@ bool ndMeshJointPlane::operator==(const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointPlane* const otherJoint = (ndMeshJointPlane*)&other;
+		const ndMeshJointPlane* const otherJoint = static_cast<const ndMeshJointPlane*>(&other);
 		test = test && (m_controlRotation == otherJoint->m_controlRotation);
 	}
 	return test;
@@ -445,7 +321,7 @@ ndMeshJointGear::ndMeshJointGear(const ndMesh* const owner)
 ndMeshJointGear::ndMeshJointGear(const ndMesh* const owner, const ndJointBilateralConstraint* const joint)
 	:ndMeshJoint(owner, joint)
 {
-	const ndJointGear* const subJoint = (ndJointGear*)joint;
+	const ndJointGear* const subJoint = static_cast<const ndJointGear*>(joint);
 	m_ratio = ndReal (subJoint->GetRatio());
 }
 
@@ -466,7 +342,7 @@ bool ndMeshJointGear::operator==(const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointGear* const otherJoint = (ndMeshJointGear*)&other;
+		const ndMeshJointGear* const otherJoint = static_cast<const ndMeshJointGear*>(&other);
 		test = test && (m_ratio == otherJoint->m_ratio);
 	}
 	return test;
@@ -502,7 +378,7 @@ ndMeshJointSlider::ndMeshJointSlider(const ndMesh* const owner)
 ndMeshJointSlider::ndMeshJointSlider(const ndMesh* const owner, const ndJointBilateralConstraint* const joint)
 	:ndMeshJoint(owner, joint)
 {
-	const ndJointSlider* const subJoint = (ndJointSlider*)joint;
+	const ndJointSlider* const subJoint = static_cast<const ndJointSlider*>(joint);
 	subJoint->GetSpringDamper(m_axis.m_springDamperRegularizer, m_axis.m_springK, m_axis.m_damperC);
 	subJoint->GetLimits(m_axis.m_minLimit, m_axis.m_maxLimit);
 	m_axis.m_limitState = subJoint->GetLimitState();
@@ -525,7 +401,7 @@ bool ndMeshJointSlider::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointSlider* const otherJoint = (ndMeshJointSlider*)&other;
+		const ndMeshJointSlider* const otherJoint = static_cast<const ndMeshJointSlider*>(&other);
 		test = test && (m_axis == otherJoint->m_axis);
 	}
 	return test;
@@ -575,7 +451,7 @@ ndMeshJointHinge::ndMeshJointHinge(const ndMesh* const owner, const ndJointBilat
 	,m_axis()
 {
 	ndAssert(joint->IsType(ndJointHinge::StaticClassName()));
-	const ndJointHinge* const subJoint = (ndJointHinge*)joint;
+	const ndJointHinge* const subJoint = static_cast<const ndJointHinge*>(joint);
 	subJoint->GetSpringDamper(m_axis.m_springDamperRegularizer, m_axis.m_springK, m_axis.m_damperC);
 	subJoint->GetLimits(m_axis.m_minLimit, m_axis.m_maxLimit);
 	m_axis.m_limitState = subJoint->GetLimitState();
@@ -600,7 +476,7 @@ bool ndMeshJointHinge::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointHinge* const otherJoint = (ndMeshJointHinge*)&other;
+		const ndMeshJointHinge* const otherJoint = static_cast<const ndMeshJointHinge*>(&other);
 		test = test && (m_axis == otherJoint->m_axis);
 	}
 	return test;
@@ -649,7 +525,7 @@ ndMeshJointDoubleHinge::ndMeshJointDoubleHinge(const ndMesh* const owner, const 
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndJointDoubleHinge::StaticClassName()));
-	const ndJointDoubleHinge* const subJoint = (ndJointDoubleHinge*)joint;
+	const ndJointDoubleHinge* const subJoint = static_cast<const ndJointDoubleHinge*>(joint);
 
 	subJoint->GetSpringDamper0(m_axis0.m_springDamperRegularizer, m_axis0.m_springK, m_axis0.m_damperC);
 	subJoint->GetLimits0(m_axis0.m_minLimit, m_axis0.m_maxLimit);
@@ -682,7 +558,7 @@ bool ndMeshJointDoubleHinge::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointDoubleHinge* const otherJoint = (ndMeshJointDoubleHinge*)&other;
+		const ndMeshJointDoubleHinge* const otherJoint = static_cast<const ndMeshJointDoubleHinge*>(&other);
 		test = test && (m_axis0 == otherJoint->m_axis0);
 		test = test && (m_axis1 == otherJoint->m_axis1);
 	}
@@ -716,7 +592,7 @@ void ndMeshJointDoubleHinge::DeserializeFromXml(const nd::TiXmlElement* const pa
 {
 	ndMeshJoint::DeserializeFromXml(parent);
 
-	const nd::TiXmlElement* const xmlAxis0 = (nd::TiXmlElement*)parent->FirstChild("axis0");
+	const nd::TiXmlElement* const xmlAxis0 = static_cast<const nd::TiXmlElement*>(parent->FirstChild("axis0"));
 	m_axis0.m_springK = xmlGetFloat(xmlAxis0, "springK");
 	m_axis0.m_damperC = xmlGetFloat(xmlAxis0, "damperC");
 	m_axis0.m_minLimit = xmlGetFloat(xmlAxis0, "minLimit");
@@ -724,7 +600,7 @@ void ndMeshJointDoubleHinge::DeserializeFromXml(const nd::TiXmlElement* const pa
 	m_axis0.m_springDamperRegularizer = xmlGetFloat(xmlAxis0, "springDamperRegularizer");
 	m_axis0.m_limitState = xmlGetInt(xmlAxis0, "limitState") ? true : false;
 
-	const nd::TiXmlElement* const xmlAxis1 = (nd::TiXmlElement*)parent->FirstChild("axis1");
+	const nd::TiXmlElement* const xmlAxis1 = static_cast<const nd::TiXmlElement*>(parent->FirstChild("axis1"));
 	m_axis1.m_springK = xmlGetFloat(xmlAxis1, "springK");
 	m_axis1.m_damperC = xmlGetFloat(xmlAxis1, "damperC");
 	m_axis1.m_minLimit = xmlGetFloat(xmlAxis1, "minLimit");
@@ -759,7 +635,7 @@ ndMeshJointCylinder::ndMeshJointCylinder(const ndMesh* const owner, const ndJoin
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndJointCylinder::StaticClassName()));
-	const ndJointCylinder* const subJoint = (ndJointCylinder*)joint;
+	const ndJointCylinder* const subJoint = static_cast<const ndJointCylinder*>(joint);
 
 	subJoint->GetSpringDamperPosit(m_linearAxis.m_springDamperRegularizer, m_linearAxis.m_springK, m_linearAxis.m_damperC);
 	subJoint->GetLimitsPosit(m_linearAxis.m_minLimit, m_linearAxis.m_maxLimit);
@@ -790,7 +666,7 @@ bool ndMeshJointCylinder::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointCylinder* const otherJoint = (ndMeshJointCylinder*)&other;
+		const ndMeshJointCylinder* const otherJoint = static_cast<const ndMeshJointCylinder*>(&other);
 		test = test && (m_linearAxis == otherJoint->m_linearAxis);
 		test = test && (m_angularAxis == otherJoint->m_angularAxis);
 	}
@@ -824,7 +700,7 @@ void ndMeshJointCylinder::DeserializeFromXml(const nd::TiXmlElement* const paren
 {
 	ndMeshJoint::DeserializeFromXml(parent);
 
-	const nd::TiXmlElement* const xmlAxis0 = (nd::TiXmlElement*)parent->FirstChild("axis0");
+	const nd::TiXmlElement* const xmlAxis0 = static_cast<const nd::TiXmlElement*>(parent->FirstChild("axis0"));
 	m_linearAxis.m_springK = xmlGetFloat(xmlAxis0, "linearSpringK");
 	m_linearAxis.m_damperC = xmlGetFloat(xmlAxis0, "linearDamperC");
 	m_linearAxis.m_minLimit = xmlGetFloat(xmlAxis0, "linearMinLimit");
@@ -832,7 +708,7 @@ void ndMeshJointCylinder::DeserializeFromXml(const nd::TiXmlElement* const paren
 	m_linearAxis.m_springDamperRegularizer = xmlGetFloat(xmlAxis0, "linearSpringDamperRegularizer");
 	m_linearAxis.m_limitState = xmlGetInt(xmlAxis0, "linearLimitState") ? true : false;
 
-	const nd::TiXmlElement* const xmlAxis1 = (nd::TiXmlElement*)parent->FirstChild("axis1");
+	const nd::TiXmlElement* const xmlAxis1 = static_cast<const nd::TiXmlElement*>(parent->FirstChild("axis1"));
 	m_angularAxis.m_springK = xmlGetFloat(xmlAxis1, "angularSpringK");
 	m_angularAxis.m_damperC = xmlGetFloat(xmlAxis1, "angularDamperC");
 	m_angularAxis.m_minLimit = xmlGetFloat(xmlAxis1, "angularMinLimit");
@@ -867,7 +743,7 @@ ndMeshJointRoller::ndMeshJointRoller(const ndMesh* const owner, const ndJointBil
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndJointRoller::StaticClassName()));
-	const ndJointRoller* const subJoint = (ndJointRoller*)joint;
+	const ndJointRoller* const subJoint = static_cast<const ndJointRoller*>(joint);
 
 	subJoint->GetSpringDamperPosit(m_linearAxis.m_springDamperRegularizer, m_linearAxis.m_springK, m_linearAxis.m_damperC);
 	subJoint->GetLimitsPosit(m_linearAxis.m_minLimit, m_linearAxis.m_maxLimit);
@@ -898,7 +774,7 @@ bool ndMeshJointRoller::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointRoller* const otherJoint = (ndMeshJointRoller*)&other;
+		const ndMeshJointRoller* const otherJoint = static_cast<const ndMeshJointRoller*>(&other);
 		test = test && (m_linearAxis == otherJoint->m_linearAxis);
 		test = test && (m_angularAxis == otherJoint->m_angularAxis);
 	}
@@ -932,7 +808,7 @@ void ndMeshJointRoller::DeserializeFromXml(const nd::TiXmlElement* const parent)
 {
 	ndMeshJoint::DeserializeFromXml(parent);
 
-	const nd::TiXmlElement* const xmlAxis0 = (nd::TiXmlElement*)parent->FirstChild("positAxis");
+	const nd::TiXmlElement* const xmlAxis0 = static_cast<const nd::TiXmlElement*>(parent->FirstChild("positAxis"));
 	m_linearAxis.m_springK = xmlGetFloat(xmlAxis0, "linearSpringK");
 	m_linearAxis.m_damperC = xmlGetFloat(xmlAxis0, "linearDamperC");
 	m_linearAxis.m_minLimit = xmlGetFloat(xmlAxis0, "linearMinLimit");
@@ -940,7 +816,7 @@ void ndMeshJointRoller::DeserializeFromXml(const nd::TiXmlElement* const parent)
 	m_linearAxis.m_springDamperRegularizer = xmlGetFloat(xmlAxis0, "linearSpringDamperRegularizer");
 	m_linearAxis.m_limitState = xmlGetInt(xmlAxis0, "linearLimitState") ? true : false;
 
-	const nd::TiXmlElement* const xmlAxis1 = (nd::TiXmlElement*)parent->FirstChild("angleAxis");
+	const nd::TiXmlElement* const xmlAxis1 = static_cast<const nd::TiXmlElement*>(parent->FirstChild("angleAxis"));
 	m_angularAxis.m_springK = xmlGetFloat(xmlAxis1, "angularSpringK");
 	m_angularAxis.m_damperC = xmlGetFloat(xmlAxis1, "angularDamperC");
 	m_angularAxis.m_minLimit = xmlGetFloat(xmlAxis1, "angularMinLimit");
@@ -976,7 +852,7 @@ ndMeshJointWheel::ndMeshJointWheel(const ndMesh* const owner, const ndJointBilat
 	,m_desc(new ndWheelDescriptor)
 {
 	ndAssert(joint->IsType(ndJointWheel::StaticClassName()));
-	const ndJointWheel* const subJoint = (ndJointWheel*)joint;
+	const ndJointWheel* const subJoint = static_cast<const ndJointWheel*>(joint);
 	**m_desc = subJoint->GetInfo();
 }
 
@@ -997,7 +873,7 @@ bool ndMeshJointWheel::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointWheel* const otherJoint = (ndMeshJointWheel*)&other;
+		const ndMeshJointWheel* const otherJoint = static_cast<const ndMeshJointWheel*>(&other);
 		test = test && (m_desc->m_springK == otherJoint->m_desc->m_springK);
 		test = test && (m_desc->m_damperC == otherJoint->m_desc->m_damperC);
 		test = test && (m_desc->m_upperStop == otherJoint->m_desc->m_upperStop);
@@ -1057,7 +933,7 @@ ndMeshJointSpherical::ndMeshJointSpherical(const ndMesh* const owner, const ndJo
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndJointSpherical::StaticClassName()));
-	const ndJointSpherical* const subJoint = (ndJointSpherical*)joint;
+	const ndJointSpherical* const subJoint = static_cast<const ndJointSpherical*>(joint);
 	subJoint->GetSpringDamper(m_axis.m_springDamperRegularizer, m_axis.m_springK, m_axis.m_damperC);
 	subJoint->GetTwistLimits(m_axis.m_minLimit, m_axis.m_maxLimit);
 	m_axis.m_limitState = subJoint->GetTwistLimitState();
@@ -1087,7 +963,7 @@ bool ndMeshJointSpherical::operator == (const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointSpherical* const otherJoint = (ndMeshJointSpherical*)&other;
+		const ndMeshJointSpherical* const otherJoint = static_cast<const ndMeshJointSpherical*>(&other);
 		test = test && (m_axis == otherJoint->m_axis);
 		test = test && (m_maxConeAngle == otherJoint->m_maxConeAngle);
 		test = test && (m_coneAngleState == otherJoint->m_coneAngleState);
@@ -1149,7 +1025,7 @@ ndMeshJointVehicleDifferential::ndMeshJointVehicleDifferential(const ndMesh* con
 	:ndMeshJoint(owner, joint)
 {
 	ndAssert(joint->IsType(ndMultiBodyVehicleDifferential::StaticClassName()));
-	const ndMultiBodyVehicleDifferential* const subJoint = (ndMultiBodyVehicleDifferential*)joint;
+	const ndMultiBodyVehicleDifferential* const subJoint = static_cast<const ndMultiBodyVehicleDifferential*>(joint);
 	m_limitedSlipOmega = ndReal(subJoint->GetSlipOmega());
 }
 
@@ -1170,7 +1046,7 @@ bool ndMeshJointVehicleDifferential::operator==(const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointVehicleDifferential* const otherJoint = (ndMeshJointVehicleDifferential*)&other;
+		const ndMeshJointVehicleDifferential* const otherJoint = static_cast<const ndMeshJointVehicleDifferential*>(&other);
 		test = test && (m_limitedSlipOmega == otherJoint->m_limitedSlipOmega);
 	}
 	return test;
@@ -1190,8 +1066,8 @@ void ndMeshJointVehicleDifferential::DeserializeFromXml(const nd::TiXmlElement* 
 
 ndJointBilateralConstraint* ndMeshJointVehicleDifferential::CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const
 {
-	const ndMatrix pinAndPivotInChild(m_localFrame0 * child->GetMatrix());
-	const ndMatrix pinAndPivotInParent(m_localFrame1 * parent->GetMatrix());
+	//const ndMatrix pinAndPivotInChild(m_localFrame0 * child->GetMatrix());
+	//const ndMatrix pinAndPivotInParent(m_localFrame1 * parent->GetMatrix());
 	ndMultiBodyVehicleDifferential* const joint = new ndMultiBodyVehicleDifferential(child, parent, m_limitedSlipOmega);
 	return joint;
 }
@@ -1209,7 +1085,7 @@ ndMeshJointVehicleMotor::ndMeshJointVehicleMotor(const ndMesh* const owner, cons
 	,m_topSpeed(ndReal(40.0f))
 {
 	joint->IsType(ndMultiBodyVehicleMotor::StaticClassName());
-	const ndMultiBodyVehicleMotor* const motor = (ndMultiBodyVehicleMotor*)joint;
+	const ndMultiBodyVehicleMotor* const motor = static_cast<const ndMultiBodyVehicleMotor*>(joint);
 	motor->IsType(ndMultiBodyVehicleMotor::StaticClassName());
 	m_engineCurve = motor->GetCurve();
 	m_topSpeed = ndReal(motor->GetTopSpeed());
@@ -1232,7 +1108,7 @@ bool ndMeshJointVehicleMotor::operator==(const ndMeshJoint& other) const
 	bool test = ndMeshJoint::operator==(other);
 	if (test)
 	{
-		const ndMeshJointVehicleMotor* const otherJoint = (ndMeshJointVehicleMotor*)&other;
+		const ndMeshJointVehicleMotor* const otherJoint = static_cast<const ndMeshJointVehicleMotor*>(&other);
 		test = test && (m_engineCurve == otherJoint->m_engineCurve);
 	}
 	return test;
@@ -1325,7 +1201,7 @@ bool ndMeshJointVehicleDifferentialAxle::operator==(const ndMeshJoint& other) co
 	bool test = ndMeshJoint::operator==(other);
 	if (test)
 	{
-		const ndMeshJointVehicleDifferentialAxle* const otherJoint = (ndMeshJointVehicleDifferentialAxle*)&other;
+		const ndMeshJointVehicleDifferentialAxle* const otherJoint = static_cast<const ndMeshJointVehicleDifferentialAxle*>(&other);
 		test = test && (m_gearRatio == otherJoint->m_gearRatio);
 	}
 	return test;
@@ -1393,7 +1269,7 @@ bool ndMeshJointVehicleTorsionBar::operator==(const ndMeshJoint& other) const
 	bool test = ndMeshJoint::operator==(other);
 	if (test)
 	{
-		const ndMeshJointVehicleTorsionBar* const otherJoint = (ndMeshJointVehicleTorsionBar*)&other;
+		const ndMeshJointVehicleTorsionBar* const otherJoint = static_cast<const ndMeshJointVehicleTorsionBar*>(&other);
 		test = test && (m_axis == otherJoint->m_axis);
 	}
 	return test;
@@ -1465,7 +1341,7 @@ bool ndMeshJointVehicleTireJoint::operator==(const ndMeshJoint& other) const
 	bool test = ndMeshJoint::operator==(other);
 	if (test)
 	{
-		const ndMeshJointVehicleTireJoint* const otherJoint = (ndMeshJointVehicleTireJoint*)&other;
+		const ndMeshJointVehicleTireJoint* const otherJoint = static_cast<const ndMeshJointVehicleTireJoint*>(&other);
 		test = test && (m_frictionModel == otherJoint->m_frictionModel);
 		test = test && (m_maxSideSlipAngle == otherJoint->m_maxSideSlipAngle);
 	}
@@ -1515,7 +1391,7 @@ ndMeshJointVehicleGearBox::ndMeshJointVehicleGearBox(const ndMesh* const owner, 
 	,m_gearBox()
 {
 	ndAssert(joint->IsType(ndMultiBodyVehicleGearBox::StaticClassName()));
-	const ndMultiBodyVehicleGearBox* const subJoint = (ndMultiBodyVehicleGearBox*)joint;
+	const ndMultiBodyVehicleGearBox* const subJoint = static_cast<const ndMultiBodyVehicleGearBox*>(joint);
 	m_gearBox = subJoint->GetGearBox();
 }
 
@@ -1536,7 +1412,7 @@ bool ndMeshJointVehicleGearBox::operator==(const ndMeshJoint& other) const
 
 	if (test)
 	{
-		const ndMeshJointVehicleGearBox* const otherJoint = (ndMeshJointVehicleGearBox*)&other;
+		const ndMeshJointVehicleGearBox* const otherJoint = static_cast<const ndMeshJointVehicleGearBox*>(&other);
 		test = test && (m_gearBox == otherJoint->m_gearBox);
 	}
 	return test;
@@ -1588,5 +1464,250 @@ ndJointBilateralConstraint* ndMeshJointVehicleGearBox::CreateObject(ndBodyKinema
 
 	ndMultiBodyVehicleGearBox* const joint = new ndMultiBodyVehicleGearBox(ndFloat32(1.0f), pinAndPivotInChild.m_front, child, pinAndPivotInParent.m_front, parent);
 	joint->SetGearBox(m_gearBox);
+	return joint;
+}
+
+
+ndMeshJointIkSwivelPositionEffector::ndMeshJointIkSwivelPositionEffector(const ndMesh* const owner)
+	:ndMeshJoint(owner)
+{
+}
+
+ndMeshJointIkSwivelPositionEffector::ndMeshJointIkSwivelPositionEffector(const ndMesh* const owner, const ndJointBilateralConstraint* const joint)
+	:ndMeshJoint(owner, joint)
+{
+	ndAssert(joint->IsType(ndIkSwivelPositionEffector::StaticClassName()));
+	const ndIkSwivelPositionEffector* const effector = static_cast<const ndIkSwivelPositionEffector*>(joint);
+	m_restPosition = effector->GetRestPosit();
+
+	m_angularMaxTorque = effector->GetMaxTorque();
+	effector->GetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
+
+	m_linearMaxForce = effector->GetMaxForce();
+	effector->GetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
+
+	effector->GetWorkSpaceConstraints(m_minWorkSpaceRadio, m_maxWorkSpaceRadio);
+	m_rotationOrder = effector->GetRotationOrder();
+	m_enableSwivelControl = effector->GetSwivelMode();
+}
+
+ndMeshJointIkSwivelPositionEffector::ndMeshJointIkSwivelPositionEffector(const ndMeshJointIkSwivelPositionEffector& other)
+	:ndMeshJoint(other)
+	, m_restPosition(other.m_restPosition)
+	, m_angularSpring(other.m_angularSpring)
+	, m_angularDamper(other.m_angularDamper)
+	, m_angularMaxTorque(other.m_angularMaxTorque)
+	, m_angularRegularizer(other.m_angularRegularizer)
+	, m_linearSpring(other.m_linearSpring)
+	, m_linearDamper(other.m_linearDamper)
+	, m_linearMaxForce(other.m_linearMaxForce)
+	, m_linearRegularizer(other.m_linearRegularizer)
+	, m_minWorkSpaceRadio(other.m_minWorkSpaceRadio)
+	, m_maxWorkSpaceRadio(other.m_maxWorkSpaceRadio)
+	, m_rotationOrder(other.m_rotationOrder)
+	, m_enableSwivelControl(other.m_enableSwivelControl)
+{
+}
+
+ndMeshJoint* ndMeshJointIkSwivelPositionEffector::Duplicate() const
+{
+	return new ndMeshJointIkSwivelPositionEffector(*this);
+}
+
+bool ndMeshJointIkSwivelPositionEffector::operator==(const ndMeshJoint& other) const
+{
+	bool test = ndMeshJoint::operator==(other);
+
+	if (test)
+	{
+		const ndMeshJointIkSwivelPositionEffector* const otherJoint = static_cast<const ndMeshJointIkSwivelPositionEffector*>(&other);
+		test = test && (m_angularSpring == otherJoint->m_angularSpring);
+		test = test && (m_angularDamper == otherJoint->m_angularDamper);
+		test = test && (m_angularMaxTorque == otherJoint->m_angularMaxTorque);
+		test = test && (m_angularRegularizer == otherJoint->m_angularRegularizer);
+
+		test = test && (m_linearSpring == otherJoint->m_linearSpring);
+		test = test && (m_linearDamper == otherJoint->m_linearDamper);
+		test = test && (m_linearMaxForce == otherJoint->m_linearMaxForce);
+		test = test && (m_linearRegularizer == otherJoint->m_linearRegularizer);
+
+		test = test && (m_rotationOrder == otherJoint->m_rotationOrder);
+		test = test && (m_minWorkSpaceRadio == otherJoint->m_minWorkSpaceRadio);
+		test = test && (m_maxWorkSpaceRadio == otherJoint->m_maxWorkSpaceRadio);
+		test = test && (m_enableSwivelControl == otherJoint->m_enableSwivelControl);
+	}
+
+	return test;
+}
+
+void ndMeshJointIkSwivelPositionEffector::SerializeToXml(nd::TiXmlElement* const parent) const
+{
+	ndMeshJoint::SerializeToXml(parent);
+
+	xmlSaveParam(parent, "restPosition", m_restPosition);
+	xmlSaveParam(parent, "angularSpring", m_angularSpring);
+	xmlSaveParam(parent, "angularDamper", m_angularDamper);
+	xmlSaveParam(parent, "angularMaxTorque", m_angularMaxTorque);
+	xmlSaveParam(parent, "angularRegularizer", m_angularRegularizer);
+
+	xmlSaveParam(parent, "linearSpring", m_linearSpring);
+	xmlSaveParam(parent, "linearDamper", m_linearDamper);
+	xmlSaveParam(parent, "linearMaxForce", m_linearMaxForce);
+	xmlSaveParam(parent, "linearRegularizer", m_linearRegularizer);
+	xmlSaveParam(parent, "minWorkSpaceRadio", m_minWorkSpaceRadio);
+	xmlSaveParam(parent, "maxWorkSpaceRadio", m_maxWorkSpaceRadio);
+
+	xmlSaveParam(parent, "rotationOrder", m_rotationOrder);
+	xmlSaveParam(parent, "enableSwivelControl", m_enableSwivelControl);
+}
+
+void ndMeshJointIkSwivelPositionEffector::DeserializeFromXml(const nd::TiXmlElement* const parent)
+{
+	ndMeshJoint::DeserializeFromXml(parent);
+
+	m_restPosition = xmlGetVector3(parent, "restPosition");
+	m_angularSpring = xmlGetFloat(parent, "angularSpring");
+	m_angularDamper = xmlGetFloat(parent, "angularDamper");
+	m_angularMaxTorque = xmlGetFloat(parent, "angularMaxTorque");
+	m_angularRegularizer = xmlGetFloat(parent, "angularRegularizer");
+
+	m_linearSpring = xmlGetFloat(parent, "linearSpring");
+	m_linearDamper = xmlGetFloat(parent, "linearDamper");
+	m_linearMaxForce = xmlGetFloat(parent, "linearMaxForce");
+	m_linearRegularizer = xmlGetFloat(parent, "linearRegularizer");
+	m_minWorkSpaceRadio = xmlGetFloat(parent, "minWorkSpaceRadio");
+	m_maxWorkSpaceRadio = xmlGetFloat(parent, "maxWorkSpaceRadio");
+
+	m_rotationOrder = xmlGetInt(parent, "rotationOrder");
+	m_enableSwivelControl = xmlGetInt(parent, "enableSwivelControl") ? true : false;
+}
+
+ndJointBilateralConstraint* ndMeshJointIkSwivelPositionEffector::CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const
+{
+	const ndMatrix pinAndPivotInChild(m_localFrame0 * child->GetMatrix());
+	const ndMatrix pinAndPivotInParent(m_localFrame1 * parent->GetMatrix());
+	ndIkSwivelPositionEffector* const joint = new ndIkSwivelPositionEffector(
+		pinAndPivotInParent, parent, pinAndPivotInChild.m_posit, child);
+
+	joint->SetMaxForce(m_linearMaxForce);
+	joint->SetMaxTorque(m_angularMaxTorque);
+	joint->SetSwivelMode(m_enableSwivelControl);
+	joint->SetWorkSpaceConstraints(m_minWorkSpaceRadio, m_maxWorkSpaceRadio);
+	joint->SetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
+	joint->SetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
+
+	return joint;
+}
+
+// ********************************************
+ndMeshJointIk6DofEffector::ndMeshJointIk6DofEffector(const ndMesh* const owner)
+	:ndMeshJoint(owner)
+{
+}
+
+ndMeshJointIk6DofEffector::ndMeshJointIk6DofEffector(const ndMesh* const owner, const ndJointBilateralConstraint* const joint)
+	:ndMeshJoint(owner, joint)
+{
+	ndAssert(joint->IsType(ndIk6DofEffector::StaticClassName()));
+	const ndIk6DofEffector* const effector = static_cast<const ndIk6DofEffector*>(joint);
+
+	m_angularMaxTorque = effector->GetMaxTorque();
+	effector->GetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
+
+	m_linearMaxForce = effector->GetMaxForce();
+	effector->GetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
+	m_rotationEnabled = effector->GetRotationAxis() ? 1 : 0;
+}
+
+ndMeshJointIk6DofEffector::ndMeshJointIk6DofEffector(const ndMeshJointIk6DofEffector& other)
+	:ndMeshJoint(other)
+	,m_angularSpring(other.m_angularSpring)
+	,m_angularDamper(other.m_angularDamper)
+	,m_angularMaxTorque(other.m_angularMaxTorque)
+	,m_angularRegularizer(other.m_angularRegularizer)
+	,m_linearSpring(other.m_linearSpring)
+	,m_linearDamper(other.m_linearDamper)
+	,m_linearMaxForce(other.m_linearMaxForce)
+	,m_linearRegularizer(other.m_linearRegularizer)
+	,m_rotationEnabled(other.m_rotationEnabled)
+{
+}
+
+ndMeshJoint* ndMeshJointIk6DofEffector::Duplicate() const
+{
+	return new ndMeshJointIk6DofEffector(*this);
+}
+
+bool ndMeshJointIk6DofEffector::operator==(const ndMeshJoint& other) const
+{
+	bool test = ndMeshJoint::operator==(other);
+
+	ndAssert(0);
+	if (test)
+	{
+		const ndMeshJointIk6DofEffector* const otherJoint = static_cast<const ndMeshJointIk6DofEffector*>(&other);
+		test = test && (m_angularSpring == otherJoint->m_angularSpring);
+		test = test && (m_angularDamper == otherJoint->m_angularDamper);
+		test = test && (m_angularMaxTorque == otherJoint->m_angularMaxTorque);
+		test = test && (m_angularRegularizer == otherJoint->m_angularRegularizer);
+
+		test = test && (m_linearSpring == otherJoint->m_linearSpring);
+		test = test && (m_linearDamper == otherJoint->m_linearDamper);
+		test = test && (m_linearMaxForce == otherJoint->m_linearMaxForce);
+		test = test && (m_linearRegularizer == otherJoint->m_linearRegularizer);
+
+		//test = test && (m_rotationOrder == otherJoint->m_rotationOrder);
+		//test = test && (m_minWorkSpaceRadio == otherJoint->m_minWorkSpaceRadio);
+		//test = test && (m_maxWorkSpaceRadio == otherJoint->m_maxWorkSpaceRadio);
+		//test = test && (m_enableSwivelControl == otherJoint->m_enableSwivelControl);
+	}
+
+	return test;
+}
+
+void ndMeshJointIk6DofEffector::SerializeToXml(nd::TiXmlElement* const parent) const
+{
+	ndMeshJoint::SerializeToXml(parent);
+
+	xmlSaveParam(parent, "rotationEnable", m_rotationEnabled);
+	xmlSaveParam(parent, "angularSpring", m_angularSpring);
+	xmlSaveParam(parent, "angularDamper", m_angularDamper);
+	xmlSaveParam(parent, "angularMaxTorque", m_angularMaxTorque);
+	xmlSaveParam(parent, "angularRegularizer", m_angularRegularizer);
+
+	xmlSaveParam(parent, "linearSpring", m_linearSpring);
+	xmlSaveParam(parent, "linearDamper", m_linearDamper);
+	xmlSaveParam(parent, "linearMaxForce", m_linearMaxForce);
+	xmlSaveParam(parent, "linearRegularizer", m_linearRegularizer);
+}
+
+void ndMeshJointIk6DofEffector::DeserializeFromXml(const nd::TiXmlElement* const parent)
+{
+	ndMeshJoint::DeserializeFromXml(parent);
+
+	m_rotationEnabled = xmlGetInt(parent, "rotationEnable");
+	m_angularSpring = xmlGetFloat(parent, "angularSpring");
+	m_angularDamper = xmlGetFloat(parent, "angularDamper");
+	m_angularMaxTorque = xmlGetFloat(parent, "angularMaxTorque");
+	m_angularRegularizer = xmlGetFloat(parent, "angularRegularizer");
+
+	m_linearSpring = xmlGetFloat(parent, "linearSpring");
+	m_linearDamper = xmlGetFloat(parent, "linearDamper");
+	m_linearMaxForce = xmlGetFloat(parent, "linearMaxForce");
+	m_linearRegularizer = xmlGetFloat(parent, "linearRegularizer");
+}
+
+ndJointBilateralConstraint* ndMeshJointIk6DofEffector::CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const
+{
+	const ndMatrix pinAndPivotInChild(m_localFrame0 * child->GetMatrix());
+	const ndMatrix pinAndPivotInParent(m_localFrame1 * parent->GetMatrix());
+	ndIk6DofEffector* const joint = new ndIk6DofEffector(pinAndPivotInChild, pinAndPivotInParent, child, parent);
+
+	joint->SetMaxForce(m_linearMaxForce);
+	joint->SetMaxTorque(m_angularMaxTorque);
+	joint->SetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
+	joint->SetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
+	joint->EnableRotationAxis(m_rotationEnabled ? ndIk6DofEffector::m_shortestPath : ndIk6DofEffector::m_disabled);
+
 	return joint;
 }

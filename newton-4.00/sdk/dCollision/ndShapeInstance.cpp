@@ -31,9 +31,17 @@
 #include "ndMeshBaseComponents.h"
 #include "ndShapeConvexPolygon.h"
 
+#if defined(__clang__)
+	#pragma clang diagnostic push
+	#pragma clang diagnostic ignored "-Wglobal-constructors"
+#endif
+
 ndVector ndShapeInstance::m_padding(D_MAX_SHAPE_AABB_PADDING, D_MAX_SHAPE_AABB_PADDING, D_MAX_SHAPE_AABB_PADDING, ndFloat32(0.0f));
 
-//ndShapeInstance::ndShapeInstance(ndShape* const shape)
+#if defined(__clang__)
+	#pragma clang diagnostic pop
+#endif
+
 ndShapeInstance::ndShapeInstance(ndSharedPtr<ndShape> shape)
 	:ndContainersFreeListAlloc<ndShapeInstance>()
 	,m_globalMatrix(ndGetIdentityMatrix())
@@ -121,14 +129,19 @@ ndShapeInstance::~ndShapeInstance()
 {
 }
 
-ndShape* ndShapeInstance::GetShape()
+ndSharedPtr<ndShape>& ndShapeInstance::GetShape()
 {
-	return *m_shape;
+	return m_shape;
 }
 
-const ndShape* ndShapeInstance::GetShape() const
+const ndSharedPtr<ndShape>& ndShapeInstance::GetShape() const
 {
-	return *m_shape;
+	return m_shape;
+}
+
+void ndShapeInstance::SetShape(ndSharedPtr<ndShape> shape)
+{
+	m_shape = shape;
 }
 
 const ndMatrix& ndShapeInstance::GetAlignmentMatrix() const
@@ -308,6 +321,11 @@ ndFloat32 ndShapeInstance::GetVolume() const
 	return m_shape->GetVolume() * m_scale.m_x * m_scale.m_y * m_scale.m_z;
 }
 
+bool ndShapeInstance::IsStatic() const
+{
+	return m_shape->IsStatic();
+}
+
 ndShapeMaterial ndShapeInstance::GetMaterial() const
 {
 	return m_shapeMaterial;
@@ -331,17 +349,6 @@ ndFloat32 ndShapeInstance::GetUmbraClipSize() const
 ndUnsigned64 ndShapeInstance::GetUserDataID() const
 {
 	return ndUnsigned64(m_shapeMaterial.m_userId);
-}
-
-//void ndShapeInstance::SetShape(ndShape* const shape)
-void ndShapeInstance::SetShape(ndShape* const)
-{
-	ndAssert(0);
-	//if (m_shape)
-	//{
-	//	m_shape->Release();
-	//}
-	//m_shape = shape ? shape->AddRef() : shape;
 }
 
 ndShapeInstance* ndShapeInstance::GetParent() const
@@ -391,7 +398,7 @@ void ndShapeInstance::SavePLY(const char* const fileName) const
 		for (ndInt32 i = 0; i < drawShapes.m_vertex.GetCount(); ++i)
 		{
 			const ndVector& point = drawShapes.m_vertex[i];
-			fprintf(file, "%f %f %f\n", point.m_x, point.m_y, point.m_z);
+			fprintf(file, "%f %f %f\n", ndFloat64(point.m_x), ndFloat64(point.m_y), ndFloat64(point.m_z));
 		}
 
 		ndInt32 index = 0;
@@ -439,7 +446,7 @@ ndShapeInstance& ndShapeInstance::operator=(const ndShapeInstance& instance)
 
 void ndShapeInstance::DebugShape(const ndMatrix& matrix, ndShapeDebugNotify& debugCallback) const
 {
-	debugCallback.m_instance = (ndShapeInstance*)this;
+	debugCallback.m_instance = const_cast<ndShapeInstance*>(this);
 	const ndMatrix scaleMatrix(GetScaledTransform(matrix));
 	m_shape->DebugShape(scaleMatrix, debugCallback);
 }
@@ -741,6 +748,7 @@ void ndShapeInstance::CalculateObb(ndVector& origin, ndVector& size) const
 			break;
 		}
 		case m_global:
+		default:
 		{
 			ndVector p0;
 			ndVector p1;
@@ -798,6 +806,5 @@ void ndShapeInstance::Serialize(ndMeshShapeInstance* const meshInstance) const
 	meshInstance->m_localMatrix = m_localMatrix;
 	meshInstance->m_alignmentMatrix = m_alignmentMatrix;
 
-	ndAssert(0);
-	//meshInstance->m_shape = m_shape->GetMeshShape();
+	meshInstance->m_shape = m_shape->GetMeshShape();
 }

@@ -74,6 +74,7 @@ class ndShapeCompound: public ndShape
 	virtual void DebugShape(const ndMatrix& matrix, ndShapeDebugNotify& debugCallback) const override;
 	virtual ndFloat32 RayCast(ndRayCastNotify& callback, const ndVector& localP0, const ndVector& localP1, ndFloat32 maxT, const ndBody* const body, ndContactPoint& contactOut, ndShapeInstance* const owner) const override;
 
+	virtual bool IsStatic() const override;
 	virtual ndFloat32 GetVolume() const override;
 	virtual ndFloat32 GetBoxMinRadius() const override;
 	virtual ndFloat32 GetBoxMaxRadius() const override;
@@ -106,6 +107,7 @@ class ndShapeCompound: public ndShape
 	ndNodeBase* m_root;
 	ndInt32 m_idIndex;
 	ndWeakPtr<ndShapeInstance> m_owner;
+	bool m_isStatic;
 
 	friend class ndBodyKinematic;
 	friend class ndShapeInstance;
@@ -127,6 +129,7 @@ class ndShapeCompound::ndNodeBase: public ndClassAlloc
 	private:
 	void CalculateAABB();
 	void SetBox(const ndVector& p0, const ndVector& p1);
+	void Init(ndNodeBase* const left, ndNodeBase* const right);
 
 	ndVector m_p0;
 	ndVector m_p1;
@@ -139,6 +142,7 @@ class ndShapeCompound::ndNodeBase: public ndClassAlloc
 	ndNodeBase* m_parent;
 	ndTreeArray::ndNode* m_myNode;
 	ndShapeInstance* m_shapeInstance;
+	ndInt8 m_bhvLinked;
 
 	friend class ndStackEntry;
 	friend class ndContactSolver;

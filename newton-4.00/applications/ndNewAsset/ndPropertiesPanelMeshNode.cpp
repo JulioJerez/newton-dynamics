@@ -158,7 +158,6 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 			}
 		}
-		ImGui::Checkbox("parent space transform", &m_parentSpaceTransform);
 		ImGui::Checkbox("transform pivot only", &m_transformPivotOnly);
 
 		bool isVisible = m_currentSelection->GetVisibility();
@@ -354,6 +353,17 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 			}
 		}
 
+		if (m_currentSelection->GetGeometry())
+		{
+			if (ImGui::Button("delete geometry"))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+				m_currentSelection->SetGeometry(ndSharedPtr<ndMeshEffect>(nullptr));
+				m_debugDisplayRenderPass->ResetScene();
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+			}
+		}
+
 		// show node matrix
 		{
 			ndReal position[3];
@@ -364,12 +374,11 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 			ndVector radians(matrix.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
 
 			ImGui::SeparatorText("node transform");
-			if (m_parentSpaceTransform)
 			{
 				position[0] = ndReal(matrix.m_posit.m_x);
 				position[1] = ndReal(matrix.m_posit.m_y);
 				position[2] = ndReal(matrix.m_posit.m_z);
-				if (ImGui::InputFloat3("posit", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+				if (ImGui::InputFloat3("posit##0", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 				{
 					ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 					ndAssert(entNode);
@@ -380,11 +389,11 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 				
 					m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 				}
-
+			
 				euler[0] = ndReal(radians[0]);
 				euler[1] = ndReal(radians[1]);
 				euler[2] = ndReal(radians[2]);
-				if (ImGui::InputFloat3("rotation", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+				if (ImGui::InputFloat3("rotation##0", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 				{
 					ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 					ndAssert(entNode);
@@ -397,36 +406,37 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 					m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 				}
 			}
-			else
+
+			ImGui::SeparatorText("relative node transform");
 			{
 				position[0] = ndReal(0.0f);
 				position[1] = ndReal(0.0f);
 				position[2] = ndReal(0.0f);
-				if (ImGui::InputFloat3("posit", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+				if (ImGui::InputFloat3("rel posit", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 				{
 					ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 					ndAssert(entNode);
 					m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
-
+			
 					const ndVector delta(position[0], position[1], position[2], ndFloat32(0.0f));
 					matrix.m_posit += matrix.RotateVector(delta);
 					ApplyNodeTransform(matrix, entNode);
-
+			
 					m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 				}
-
+			
 				euler[0] = ndReal(0.0f);
 				euler[1] = ndReal(0.0f);
 				euler[2] = ndReal(0.0f);
-				if (ImGui::InputFloat3("rotation", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+				if (ImGui::InputFloat3("rel rotation", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 				{
 					ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 					ndAssert(entNode);
 					m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
-
+			
 					const ndMatrix newMatrix(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad) * matrix);
 					ApplyNodeTransform(newMatrix, entNode);
-
+			
 					m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 				}
 			}
@@ -469,7 +479,6 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 			if (*m_currentSelection->GetGeometry())
 			{
 				ImGui::SeparatorText("geomtry transform");
-				if (m_parentSpaceTransform)
 				{
 					ndMatrix matrix(m_currentSelection->GetGeometryMatrix());
 					ndReal position[3];
@@ -481,20 +490,20 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 						ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 						ndAssert(entNode);
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
-
+				
 						matrix.m_posit.m_x = position[0];
 						matrix.m_posit.m_y = position[1];
 						matrix.m_posit.m_z = position[2];
 						m_currentSelection->SetGeometryMatrix(matrix);
 						entNode->SetPrimitiveMatrix(matrix);
-
+				
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 					}
-
+				
 					ndReal euler[3];
 					ndVector tmp;
 					ndVector radians(matrix.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
-
+				
 					euler[0] = ndReal(radians[0]);
 					euler[1] = ndReal(radians[1]);
 					euler[2] = ndReal(radians[2]);
@@ -503,7 +512,7 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 						ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 						ndAssert(entNode);
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
-
+				
 						ndMatrix newMatrix(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad));
 						newMatrix.m_posit = matrix.m_posit;
 						m_currentSelection->SetGeometryMatrix(newMatrix);
@@ -511,41 +520,107 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 					}
 				}
-				else
+
+				ImGui::SeparatorText("relative geomtry transform");
 				{
 					ndMatrix matrix(m_currentSelection->GetGeometryMatrix());
 					ndReal position[3];
 					position[0] = ndReal(0.0f);
 					position[1] = ndReal(0.0f);
 					position[2] = ndReal(0.0f);
-					if (ImGui::InputFloat3("posit##1", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+					if (ImGui::InputFloat3("posit##2", position, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 					{
 						ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 						ndAssert(entNode);
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
-
+				
 						const ndVector delta(position[0], position[1], position[2], ndFloat32(0.0f));
 						matrix.m_posit += matrix.RotateVector(delta);
 						m_currentSelection->SetGeometryMatrix(matrix);
 						entNode->SetPrimitiveMatrix(matrix);
-
+				
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 					};
-
+				
 					ndReal euler[3];
 					euler[0] = ndReal(0.0f);
 					euler[1] = ndReal(0.0f);
 					euler[2] = ndReal(0.0f);
-					if (ImGui::InputFloat3("rotation##1", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+					if (ImGui::InputFloat3("rotation##2", euler, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
 					{
 						ndRenderSceneNode* const entNode = m_entity->FindByName(m_currentSelection->GetName());
 						ndAssert(entNode);
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
-
+				
 						const ndMatrix newMatrix(ndPitchMatrix(euler[0] * ndDegreeToRad) * ndYawMatrix(euler[1] * ndDegreeToRad) * ndRollMatrix(euler[2] * ndDegreeToRad) * matrix);
 						m_currentSelection->SetGeometryMatrix(newMatrix);
 						entNode->SetPrimitiveMatrix(newMatrix);
 						m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+					}
+				}
+
+				ImGui::SeparatorText("primitiveType");
+				{
+					char name[256];
+					snprintf(name, sizeof(name) - 1, "%s", m_currentSelection->GetPrimitiveType(m_currentSelection->GetGeometryPrimitiveType()));
+					if (ImGui::BeginCombo(" ##10", name))
+					{
+						auto SetDropdownList = [this](const char* const name)
+						{
+							const char* const selectedName = m_currentSelection->GetPrimitiveType(m_currentSelection->GetGeometryPrimitiveType());
+							bool selected = strcmp(name, selectedName) ? false : true;
+							if (ImGui::Selectable(name, selected))
+							{
+								if (strcmp(name, m_currentSelection->GetPrimitiveType(ndMesh::m_cube)) == 0)
+								{
+									m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+									ndMesh::ndPrimitveTypeParameters parameter;
+									parameter.m_box.m_x = ndFloat32(1.0f);
+									parameter.m_box.m_y = ndFloat32(1.0f);
+									parameter.m_box.m_z = ndFloat32(1.0f);
+									m_currentSelection->SetPrimitiveTypeParameters(parameter);
+									m_currentSelection->SetGeometryPrimitiveType(ndMesh::m_cube);
+									m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								}
+								//else if (strcmp(name, ndMeshTransformModifierUserDefined::StaticClassName()) == 0)
+								//{
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//	m_subSelection = m_transformModifier;
+								//	modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierUserDefined(*m_currentSelection));
+								//	m_currentSelection->SetModifier(modifier);
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//}
+								//else if (strcmp(name, ndMeshTransformModifierLookAt::StaticClassName()) == 0)
+								//{
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//	m_subSelection = m_transformModifier;
+								//	modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierLookAt(*m_currentSelection, nullptr));
+								//	m_currentSelection->SetModifier(modifier);
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//}
+								//else if (strcmp(name, ndMeshTransformModifierTwoLinksIK::StaticClassName()) == 0)
+								//{
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//	m_subSelection = m_transformModifier;
+								//	modifier = ndSharedPtr<ndMeshTransformModifier>(new ndMeshTransformModifierTwoLinksIK(*m_currentSelection, nullptr));
+								//	m_currentSelection->SetModifier(modifier);
+								//	m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
+								//}
+								else
+								{
+									//ndAssert(0);
+								}
+							}
+						};
+
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cube));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cone));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_sphere));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cylinder));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_convexHull));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_champheredCylinder));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_polygonalMesh));
+						ImGui::EndCombo();
 					}
 				}
 			}

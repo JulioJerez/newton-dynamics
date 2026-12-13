@@ -15,7 +15,8 @@
 #include "ndRenderContext.h"
 #include "ndRenderSceneCamera.h"
 
-#define D_RENDER_CAMERA_ANGLE	60.0f
+#define D_RENDER_CAMERA_ANGLE		60.0f
+#define D_RENDER_CAMERA_BACK_PLANE	2000.0f
 
 ndMatrix ndRenderSceneCamera::m_worldToOpenGl(
 	ndVector(ndFloat32(0.0f), ndFloat32(0.0f), ndFloat32(-1.0f), ndFloat32(0.0f)),
@@ -30,7 +31,7 @@ ndRenderSceneCamera::ndRenderSceneCamera(ndRender* const owner)
 	,m_projectionMatrix(ndGetIdentityMatrix())
 	,m_invProjectionMatrix(ndGetIdentityMatrix())
 	,m_fov(D_RENDER_CAMERA_ANGLE * ndDegreeToRad)
-	,m_backPlane(ndFloat32(1000.0f))
+	,m_backPlane(D_RENDER_CAMERA_BACK_PLANE)
 	,m_frontPlane(ndFloat32(0.1f))
 	,m_yaw(ndFloat32(0.0f))
 	,m_pitch(ndFloat32(0.0f))

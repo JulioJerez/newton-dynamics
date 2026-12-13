@@ -30,6 +30,7 @@ class ndMeshEffect;
 class ndShapeInstance;
 class ndMeshLoopJoint;
 class ndCollidingPairs;
+class ndRenderMaterials;
 class ndMeshShapeInstance;
 class ndCloseLoopConstraints;
 
@@ -43,7 +44,7 @@ class ndMesh : public ndClassAlloc
 		m_boneEnd,
 		m_collisionShape,
 	};
-	
+
 	class ndCurveValue
 	{
 		public:
@@ -79,8 +80,32 @@ class ndMesh : public ndClassAlloc
 				Append(ptr->GetInfo());
 			}
 		}
-
 		ndReal m_lenght;
+	};
+
+	enum ndGeometryPrimitiveType
+	{
+		m_none,
+		m_cube,
+		m_cone,
+		m_sphere,
+		m_capsule,
+		m_cylinder,
+		m_convexHull,
+		m_champheredCylinder,
+		m_polygonalMesh,
+	};
+
+	union ndPrimitveTypeParameters
+	{
+		ndBoxInfo m_box;
+		ndConeInfo m_cone;
+		ndSphereInfo m_sphere;
+		ndCapsuleInfo m_capsule;
+		ndCollisionBvhInfo m_bvh;
+		ndCylinderInfo m_cylinder;
+		ndConvexHullInfo m_convexhull;
+		ndChamferCylinderInfo m_chamferCylinder;
 	};
 
 	D_BASE_CLASS_REFLECTION(ndMesh)
@@ -146,8 +171,10 @@ class ndMesh : public ndClassAlloc
 	D_NEWTON_API virtual ndMesh* GetAsMesh();
 	D_NEWTON_API virtual const ndMesh* GetAsMesh() const;
 	D_NEWTON_API virtual ndCollidingPairs* GetAsCollidingPairs();
+	D_NEWTON_API virtual ndRenderMaterials* GetAsRenderMaterials();
 	D_NEWTON_API virtual const ndCollidingPairs* GetAsCollidingPairs() const;
 	D_NEWTON_API virtual ndCloseLoopConstraints* GetAsCloseLoopConstraints();
+	D_NEWTON_API virtual const ndRenderMaterials* GetAsRenderMaterials() const;
 	D_NEWTON_API virtual const ndCloseLoopConstraints* GetAsCloseLoopConstraints() const;
 
 	D_NEWTON_API ndCloseLoopConstraints* GetLoopJoints();
@@ -158,11 +185,21 @@ class ndMesh : public ndClassAlloc
 	D_NEWTON_API const ndCollidingPairs* GetCollingPairs() const;
 	D_NEWTON_API void SetCollidingSubSelection(const ndMesh* const node0, const ndMesh* const node1);
 
+	D_NEWTON_API ndRenderMaterials* GetRenderMaterials();
+	D_NEWTON_API const ndRenderMaterials* GetRenderMaterials() const;
+
 	D_NEWTON_API const ndString& GetName() const;
 	D_NEWTON_API void SetName(const ndString& name);
 
 	D_NEWTON_API ndNodeType GetNodeType() const;
 	D_NEWTON_API void SetNodeType(ndNodeType type);
+
+	D_NEWTON_API ndGeometryPrimitiveType GetGeometryPrimitiveType() const;
+	D_NEWTON_API void SetGeometryPrimitiveType(ndGeometryPrimitiveType type);
+	D_NEWTON_API const char* GetPrimitiveType(ndGeometryPrimitiveType type) const;
+
+	D_NEWTON_API ndPrimitveTypeParameters GetPrimitiveTypeParameters() const;
+	D_NEWTON_API void SetPrimitiveTypeParameters(ndPrimitveTypeParameters parameters);
 
 	D_NEWTON_API bool GetVisibility() const;
 	D_NEWTON_API void SetVisibility(bool flag);
@@ -230,6 +267,8 @@ class ndMesh : public ndClassAlloc
 	ndList<ndSharedPtr<ndMeshCustomProperty>> m_customProperties;
 	ndVector m_boneTarget;
 	ndNodeType m_type;
+	ndGeometryPrimitiveType m_primitiveType;
+	ndPrimitveTypeParameters m_primitiveParameters;
 	ndInt32 m_assetToolFlags;
 	bool m_isVisible;
 
@@ -273,6 +312,9 @@ class ndCloseLoopConstraints: public ndMesh
 	D_NEWTON_API virtual ndMesh* CreateClone() const override;
 	D_NEWTON_API virtual bool operator==(const ndMesh& other) const override;
 
+	D_NEWTON_API void CalculateLocalTransform();
+	D_NEWTON_API void ApplySaveGlobalTransform(const ndMatrix& transform);
+	
 	ndList<ndSharedPtr<ndMeshLoopJoint>> m_loopJoints;
 };
 
@@ -295,6 +337,27 @@ class ndCollidingPairs : public ndMesh
 	D_NEWTON_API virtual bool operator==(const ndMesh& other) const override;
 
 	ndList<ndSharedPtr<ndMeshCollidingPair>> m_collidingPairs;
+};
+
+class ndRenderMaterials : public ndMesh
+{
+	public:
+	D_CLASS_REFLECTION(ndRenderMaterials, ndMesh)
+	D_NEWTON_API ndRenderMaterials();
+	D_NEWTON_API ndRenderMaterials(const ndRenderMaterials& src);
+
+	D_NEWTON_API virtual ndMesh* GetAsMesh() override;
+	D_NEWTON_API virtual const ndMesh* GetAsMesh() const override;
+
+	D_NEWTON_API void UpdateNames();
+	D_NEWTON_API virtual ndRenderMaterials* GetAsRenderMaterials() override;
+	D_NEWTON_API virtual const ndRenderMaterials* GetAsRenderMaterials() const override;
+
+	D_NEWTON_API virtual void CreateCloneFixDependencies() override;
+	D_NEWTON_API virtual ndMesh* CreateClone() const override;
+	D_NEWTON_API virtual bool operator==(const ndMesh& other) const override;
+
+	ndList<ndSharedPtr<ndMaterial>> m_materialList;
 };
 
 #endif

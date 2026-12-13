@@ -38,6 +38,8 @@ class ndShapeStatic_bvh: public ndShapeStaticMesh, public ndAabbPolygonSoup
 	D_COLLISION_API void *operator new (size_t size);
 	D_COLLISION_API void operator delete (void* ptr);
 
+	D_COLLISION_API void ApplyScale(ndFloat32 scale);
+
 	protected:
 	D_COLLISION_API virtual ndShapeInfo GetShapeInfo() const override;
 	D_COLLISION_API virtual ndUnsigned64 GetHash(ndUnsigned64 hash) const override;
