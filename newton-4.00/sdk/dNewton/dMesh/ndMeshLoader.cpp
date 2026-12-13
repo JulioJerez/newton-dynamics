@@ -198,6 +198,10 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 				mesh->SetGeometry(geometry);
 			}
 		}
+		else if (!strcmp(nodePrimitiveType, "none"))
+		{
+			mesh->SetGeometryPrimitiveType(ndMesh::m_none);
+		}
 		else
 		{
 			ndAssert(0);
@@ -405,6 +409,12 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 		xmlSaveAttribute(xmlNodePrimitveType, "primitive", entry.m_meshNode->GetPrimitiveType(entry.m_meshNode->m_primitiveType));
 		switch (entry.m_meshNode->GetGeometryPrimitiveType())
 		{
+			case ndMesh::m_none:
+			{
+				// do nothing
+				break;
+			}
+
 			case ndMesh::m_cube:
 			{
 				xmlSaveAttribute(xmlNodePrimitveType, "size_xyz", ndTriplexReal(ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_x), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_y), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_z)));

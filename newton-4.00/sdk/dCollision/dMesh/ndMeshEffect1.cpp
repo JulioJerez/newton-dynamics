@@ -33,6 +33,7 @@
 #include "ndShapeStatic_bvh.h"
 
 #define ND_VERTEXLIST_INDEX_LIST_BATCH (1024)
+#define ND_MIN_SURFACE_AREA		ndFloat64 (1.0e-20f)
 
 #if 0
 
@@ -1223,7 +1224,7 @@ void ndMeshEffect::EndBuild(bool fixTjoint)
 		ndAssert(e2.m_w == ndFloat32(0.0f));
 		ndAssert(n.m_w == ndFloat32(0.0f));
 		ndFloat64 mag2 = n.DotProduct(n).GetScalar();
-		if (mag2 > ndFloat64(1.0e-12f)) 
+		if (mag2 > ND_MIN_SURFACE_AREA) 
 		{
 			userdata[0] = i * 3 + 0;
 			userdata[1] = i * 3 + 1;
@@ -1496,7 +1497,7 @@ void ndMeshEffect::BuildFromIndexList(const ndMeshVertexFormat* const format)
 
 					ndAssert(normal.m_w == ndFloat32(0.0f));
 					ndFloat64 area = normal.DotProduct(normal).GetScalar();
-					if (area < ndFloat64(1.0e-12f))
+					if (area < ND_MIN_SURFACE_AREA)
 					{
 						faceMark[j] = 1;
 						acc += indexCount;
@@ -1505,7 +1506,6 @@ void ndMeshEffect::BuildFromIndexList(const ndMeshVertexFormat* const format)
 					}
 
 					bool singleSize = true;
-#if 1
 					ndInt32 k0 = indexCount - 1;
 					normal = normal.Normalize();
 					for (ndInt32 k1 = 0; k1 < indexCount; ++k1)
@@ -1526,7 +1526,7 @@ void ndMeshEffect::BuildFromIndexList(const ndMeshVertexFormat* const format)
 						}
 						k0 = k1;
 					}
-#endif
+
 					// this make more robust but may not be nesserary
 					ndEdge* const edge = singleSize ? AddFace(indexCount, index, userdata) : nullptr;
 					

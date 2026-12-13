@@ -18,7 +18,6 @@ ndUsdImportExport::ndUsdImportExport(ndRender* const renderer)
 {
 }
 
-
 bool ndUsdImportExport::Import(const ndString& ndPath)
 {
 #if (defined(WIN32) || defined(_WIN32))
@@ -47,7 +46,6 @@ bool ndUsdImportExport::Import(const ndString& ndPath)
 #endif
 }
 
-//bool ndUsdImportExport::Export(const ndString& ndPath, const ndString& urdOuputPath)
 bool ndUsdImportExport::Export(const ndString&, const ndString& urdOuputPath)
 {
 	m_file = fopen(urdOuputPath.GetStr(), "wb");
@@ -55,6 +53,8 @@ bool ndUsdImportExport::Export(const ndString&, const ndString& urdOuputPath)
 	{
 		return false;
 	}
+
+	BuildCollingPairs();
 
 	WriteComment();
 	WriteMetaData();
@@ -75,7 +75,7 @@ void ndUsdImportExport::WriteComment()
 void ndUsdImportExport::WriteMetaData()
 {
 	fprintf(m_file, "(\n");
-	fprintf(m_file, "   defaultPrim = %s\n", m_mesh->GetName().GetStr());
+	fprintf(m_file, "   defaultPrim = \"%s\"\n", m_mesh->GetName().GetStr());
 	fprintf(m_file, "   startTimeCode = 0\n");
 	fprintf(m_file, "   endTimeCode = 100\n");
 	fprintf(m_file, "   timeCodesPerSecond = 24\n");
@@ -116,7 +116,6 @@ const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
 		default:
 			ndAssert(0);
 	}
-
 	return "Mesh";
 }
 
@@ -136,10 +135,13 @@ void ndUsdImportExport::WriteNodeMeta(const ndMesh* const node, const ndString& 
 		{
 			schema += ", \"PhysicsMassAPI\"";
 		}
+		if (m_pair.Find(node))
+		{
+			schema += ", \"PhysicsFilteredPairsAPI\"";
+		}
 		schema += "]";
 
 		fprintf(m_file, "   %s%s\n", indent.GetStr(), schema.GetStr());
-		//fprintf(m_file, "   %sprepend apiSchemas = [\"PhysicsCollisionAPI\", \"PhysicsRigidBodyAPI\", \"PhysicsFilteredPairsAPI\"]\n", indent.GetStr());
 		fprintf(m_file, "%s)\n", indent.GetStr());
 	}
 }
@@ -173,5 +175,89 @@ void ndUsdImportExport::EndMeshNode(const ndMesh* const node, const ndString& in
 	if (node->GetAsMesh())
 	{
 		fprintf(m_file, "%s}\n", indent.GetStr());
+	}
+}
+
+void ndUsdImportExport::BuildCollingPairs()
+{
+	ndArray<const ndMesh*> nodes;
+	auto GetNodeArray = [&](ndMesh* const node)
+	{
+		if (node->GetRigidBody())
+		{
+			nodes.PushBack(node);
+			PairBucket bucket;
+			m_pair.Insert(bucket, node);
+		}
+	};
+	m_mesh->NodeIterator(GetNodeArray);
+
+	for (ndInt32 i = 0; i < nodes.GetCount(); ++i)
+	{
+		ndTree<PairBucket, const ndMesh*>::ndNode* const headNodePtr = m_pair.Find(nodes[i]);
+		const ndMesh* const meshKey = headNodePtr->GetKey();
+		PairBucket& headPtr = headNodePtr->GetInfo();
+		const ndMeshBodyKinematic* const heardBody = static_cast<ndMeshBodyKinematic*>(const_cast<ndMeshBody*>(*meshKey->GetRigidBody()));
+		if (heardBody->m_invMass.m_w > ndFloat32(0.0f))
+		{
+			for (ndInt32 j = i + 1; j < nodes.GetCount(); ++j)
+			{
+				headPtr.Insert(0, nodes[j]);
+			}
+		}
+		else
+		{
+			for (ndInt32 j = i + 1; j < nodes.GetCount(); ++j)
+			{
+				ndTree<PairBucket, const ndMesh*>::ndNode* const reverseNodePtr = m_pair.Find(nodes[j]);
+				PairBucket& reverseHead = reverseNodePtr->GetInfo();
+				const ndMesh* const reverseKey = reverseNodePtr->GetKey();
+				const ndMeshBodyKinematic* const reverseBody = static_cast<ndMeshBodyKinematic*>(const_cast<ndMeshBody*>(*reverseKey->GetRigidBody()));
+				if (reverseBody->m_invMass.m_w > ndFloat32(0.0f))
+				{
+					reverseHead.Insert(0, nodes[i]);
+				}
+			}
+			m_pair.Remove(headNodePtr);
+		}
+	}
+
+	ndTree<PairBucket, const ndMesh*>::Iterator iter(m_pair);
+	for (iter.Begin(); iter;)
+	{
+		ndTree<PairBucket, const ndMesh*>::ndNode* node = iter.GetNode();
+		iter++;
+		if (node->GetInfo().GetCount() == 0)
+		{
+			m_pair.Remove(node);
+		}
+	}
+
+	const ndCollidingPairs* const meshPairs = m_mesh->GetCollingPairs();
+	for (ndList<ndSharedPtr<ndMeshCollidingPair>>::ndNode* node = meshPairs->m_collidingPairs.GetFirst(); node; node = node->GetNext())
+	{
+		const ndMeshCollidingPair* pair = *node->GetInfo();
+
+		ndTree<PairBucket, const ndMesh*>::ndNode* const bucketNode0 = m_pair.Find(*pair->m_childNode);
+		if (bucketNode0)
+		{
+			PairBucket& bucket = bucketNode0->GetInfo();
+			bucket.Remove(*pair->m_parentNode);
+			if (!bucket.GetCount())
+			{
+				m_pair.Remove(bucketNode0);
+			}
+		}
+
+		ndTree<PairBucket, const ndMesh*>::ndNode* const bucketNode1 = m_pair.Find(*pair->m_parentNode);
+		if (bucketNode1)
+		{
+			PairBucket& bucket = bucketNode1->GetInfo();
+			bucket.Remove(*pair->m_childNode);
+			if (!bucket.GetCount())
+			{
+				m_pair.Remove(bucketNode1);
+			}
+		}
 	}
 }

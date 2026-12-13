@@ -177,8 +177,8 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 			for (ndInt32 i = 0; i < 16; ++i)
 			{
 				matrix[i / 4][i & 3] = ndFloat32(q[i]);
-				return matrix;
 			}
+			return matrix;
 		}
 		else
 		{
@@ -585,8 +585,10 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		ndVector translation (ndVector::m_wOne);
 
 		ndArray<ndVector> uvArray;
-		ndArray<ndVector> pointsArray;
 		ndArray<ndVector> normalsArray;
+		ndArray<ndBigVector> pointsArray;
+		ndArray<ndInt32> uvIndices;
+		ndArray<ndInt32> normalIndices;
 		ndArray<ndInt32> faceVertexArray;
 		ndArray<ndInt32> faceVertexIndices;
 
@@ -602,6 +604,7 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			const PropSlot& slot = slots[i];
 			ndString proName(std::string(propertyNames.get(slot.name_id)).c_str());
 			proName.ToLower();
+			//ndExpandTraceMessage("%s\n", proName.GetStr());
 		
 			if (proName == "size")
 			{
@@ -728,27 +731,61 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				const ValueArrayView<const float> normals = spec->property_value(slot.name_id)->as_float_array();
 				for (size_t j = 0; j < normals.size(); j += 3)
 				{
-					const ndVector normal(ndFloat32(normals[j + 0]), ndFloat32(normals[j + 1]), ndFloat32(normals[j + 2]), ndFloat32(0.0f));
+					const ndBigVector normal(ndFloat32(normals[j + 0]), ndFloat32(normals[j + 1]), ndFloat32(normals[j + 2]), ndFloat32(0.0f));
 					normalsArray.PushBack(normal);
 				}
 			}
+			else if (proName == "primvars:normals")
+			{
+				ndAssert(0);
+			}
+			else if (proName == "primvars:normals:indices")
+			{
+				// read normal indices normalIndices
+				ndAssert(0);
+			}
+			
 			else if (proName == "points")
 			{
-				const ValueArrayView<const float> points = spec->property_value(slot.name_id)->as_float_array();
-				for (size_t j = 0; j < points.size(); j += 3)
+				const ValueArrayView<const double> points = spec->property_value(slot.name_id)->as_double_array();
+				if (points)
 				{
-					const ndVector point(ndFloat32(points[j + 0]), ndFloat32(points[j + 1]), ndFloat32(points[j + 2]), ndFloat32(0.0f));
-					pointsArray.PushBack(point);
+					for (size_t j = 0; j < points.size(); j += 3)
+					{
+						const ndBigVector point(points[j + 0], points[j + 1], points[j + 2], ndFloat64(0.0f));
+						pointsArray.PushBack(point);
+					}
+				}
+				else
+				{
+					const ValueArrayView<const float> points = spec->property_value(slot.name_id)->as_float_array();
+					ndAssert(points.size());
+					for (size_t j = 0; j < points.size(); j += 3)
+					{
+						const ndVector point(ndFloat32(points[j + 0]), ndFloat32(points[j + 1]), ndFloat32(points[j + 2]), ndFloat32(0.0f));
+						pointsArray.PushBack(point);
+					}
 				}
 			}
 			else if (proName == "primvars:st")
 			{
-				const ValueArrayView<const float> points = spec->property_value(slot.name_id)->as_float_array();
-				for (size_t j = 0; j < points.size(); j += 2)
+				const ValueArrayView<const float> array = spec->property_value(slot.name_id)->as_float_array();
+				ndAssert(array.size());
+				for (size_t j = 0; j < array.size(); j += 2)
 				{
-					const ndVector point(ndFloat32(points[j + 0]), ndFloat32(points[j + 1]), ndFloat32(0.0f), ndFloat32(0.0f));
+					const ndVector point(ndFloat32(array[j + 0]), ndFloat32(array[j + 1]), ndFloat32(0.0f), ndFloat32(0.0f));
 					uvArray.PushBack(point);
 				}
+			}
+			else if (proName == "primvars:st:indices")
+			{
+				ValueArrayView<const int32_t> array = spec->property_value(slot.name_id)->as_int_array();
+				ndAssert(array.size());
+				for (size_t j = 0; j < array.size(); ++j)
+				{
+					uvIndices.PushBack(array[j]);
+				}
+
 			}
 			else if (
 				(proName.Find("inputs:") == 0) ||
@@ -836,37 +873,197 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			ndAssert(faceVertexArray.GetCount());
 
 			// we have a visual mesh, build the mesh effect
-			auto CreateGeometry = [&]()
+
+			// Helper to resolve the element index into `data` for corner (faceIdx, pointIdx, faceVertexIdx)
+			auto ResolveIndex = [](
+				ndInt32 dataCount,
+				const ndArray<ndInt32>& indices, // pass empty array if no :indices attribute exists
+				ndInt32 faceIdx,
+				ndInt32 faceCount,
+				ndInt32 pointIdx,
+				ndInt32 pointCount,
+				ndInt32 faceVertexIdx,
+				ndInt32 faceVertexCount) -> ndInt32
 			{
-				ndInt32 indexStart = 0;
-				ndSharedPtr<ndMeshEffect> meshEffect(new ndMeshEffect);
-				ndArray<ndMeshEffect::ndMaterial>& materials = meshEffect->GetMaterials();
-				materials.PushBack(ndMeshEffect::ndMaterial());
-				meshEffect->BeginBuild();
-				const ndVector scale(ndVector(size)& ndVector::m_triplexMask);
-				for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
+				if (dataCount == 0)
 				{
-					meshEffect->BeginBuildFace();
-					const ndInt32 indexCount = faceVertexArray[j];
-					for (ndInt32 i = 0; i < indexCount; ++i)
-					{
-						ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
-						const ndBigVector point(scale * pointsArray[vertexIndex]);
-						const ndVector normal((normalsArray.GetCount() == faceVertexIndices.GetCount()) ? normalsArray[indexStart + i] : ndVector::m_zero);
-						const ndVector uv((uvArray.GetCount() == faceVertexIndices.GetCount()) ? uvArray[indexStart + i] : ndVector::m_zero);
-						meshEffect->AddMaterial(0);
-						meshEffect->AddUV0(uv.m_x, uv.m_y);
-						meshEffect->AddPoint(point.m_x, point.m_y, point.m_z);
-						meshEffect->AddNormal(normal.m_x, normal.m_y, normal.m_z);
-					}
-					indexStart += indexCount;
-					meshEffect->EndBuildFace();
+					return 0;
 				}
-				meshEffect->EndBuild();
-				return meshEffect;
+
+				auto MapSlot = [&](ndInt32 count) -> ndInt32
+				{
+					if (count == faceVertexCount) return faceVertexIdx; // faceVarying
+					if (count == pointCount)      return pointIdx;      // vertex / varying
+					if (count == faceCount)       return faceIdx;       // uniform
+					if (count == 1)               return 0;             // constant
+					return 0;
+				};
+
+				if (indices.GetCount() > 0)
+				{
+					ndInt32 slot = MapSlot(ndInt32(indices.GetCount()));
+					ndInt32 idx = indices[slot];
+					return (idx >= 0 && idx < dataCount) ? idx : 0;
+				}
+
+				return MapSlot(dataCount);
 			};
-			ndSharedPtr<ndMeshEffect> geometry(CreateGeometry());
+
+			//auto CreateGeometry = [&]()
+			//{
+			//	ndSharedPtr<ndMeshEffect> meshEffect(new ndMeshEffect);
+			//	ndArray<ndMeshEffect::ndMaterial>& materials = meshEffect->GetMaterials();
+			//	materials.PushBack(ndMeshEffect::ndMaterial());
+			//	meshEffect->BeginBuild();
+			//	ndInt32 indexStart = 0;
+			//	const ndVector scale(ndVector(size) & ndVector::m_triplexMask);
+			//	for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
+			//	{
+			//		meshEffect->BeginBuildFace();
+			//		const ndInt32 indexCount = faceVertexArray[j];
+			//
+			//		bool hasUVs = uvArray.GetCount() == faceVertexIndices.GetCount();
+			//		bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
+			//		for (ndInt32 i = 0; i < indexCount; ++i)
+			//		{
+			//			ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
+			//			const ndBigVector point(scale * pointsArray[vertexIndex]);
+			//			const ndVector normal(hasNormals ? normalsArray[indexStart + i] : ndVector::m_zero);
+			//			const ndVector uv(hasUVs ? uvArray[indexStart + i] : ndVector::m_zero);
+			//
+			//			//const ndVector normal = SampleAttribute(normalsArray, normalIndices, normalInterp, j, vertexIndex, faceVertexIndex);
+			//			meshEffect->AddMaterial(0);
+			//			meshEffect->AddUV0(uv.m_x, uv.m_y);
+			//			meshEffect->AddPoint(point.m_x, point.m_y, point.m_z);
+			//			meshEffect->AddNormal(normal.m_x, normal.m_y, normal.m_z);
+			//		}
+			//		indexStart += indexCount;
+			//		meshEffect->EndBuildFace();
+			//	}
+			//	meshEffect->EndBuild();
+			//	return meshEffect;
+			//};
+			//ndSharedPtr<ndMeshEffect> geometry__(CreateGeometry());
+
+			const ndBigVector scale(ndVector(size)& ndVector::m_triplexMask);
+			for (ndInt32 j = 0; j < pointsArray.GetCount(); ++j)
+			{
+				pointsArray[j] *= scale;
+			}
+
+			ndArray<ndInt32> faceMaterialArray;
+			for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
+			{
+				faceMaterialArray.PushBack(0);
+			}
+
+			const ndInt32 faceCount = ndInt32(faceVertexArray.GetCount());
+			const ndInt32 pointCount = ndInt32(pointsArray.GetCount());
+			const ndInt32 faceVertexCount = ndInt32(faceVertexIndices.GetCount());
+
+			ndMeshEffect::ndMeshVertexFormat format;
+			format.m_faceCount = ndInt32(faceVertexArray.GetCount());
+			format.m_faceMaterial = &faceMaterialArray[0];
+			format.m_faceIndexCount = &faceVertexArray[0];
+
+			format.m_vertex.m_data = &pointsArray[0].m_x;
+			format.m_vertex.m_indexList = &faceVertexIndices[0];
+			format.m_vertex.m_strideInBytes = sizeof(ndBigVector);
+
+			// Helper: builds a 0..N-1 sequential index array only when faceVarying has no :indices array
+			auto BuildSequentialIndices = [](ndArray<ndInt32>& dst, ndInt32 count)
+			{
+				dst.SetCount(count);
+				for (ndInt32 i = 0; i < count; ++i)
+				{
+					dst[i] = i;
+				}
+			};
+
+			// --- Normals ---
+			ndArray<ndInt32> faceNormalIndexArray;
+			if (normalsArray.GetCount() > 0)
+			{
+				format.m_normal.m_data = &normalsArray[0].m_x;
+				format.m_normal.m_strideInBytes = sizeof(ndVector);
+
+				if (normalIndices.GetCount() == faceVertexCount)
+				{
+					format.m_normal.m_indexList = &normalIndices[0];
+				}
+				else if (normalsArray.GetCount() == pointCount)
+				{
+					format.m_normal.m_indexList = &faceVertexIndices[0];
+				}
+				else if (normalsArray.GetCount() == faceVertexCount)
+				{
+					BuildSequentialIndices(faceNormalIndexArray, faceVertexCount);
+					format.m_normal.m_indexList = &faceNormalIndexArray[0];
+				}
+				else
+				{
+					// uniform (per-face) or constant (1 normal)
+					faceNormalIndexArray.SetCount(faceVertexCount);
+					ndInt32 start = 0;
+					for (ndInt32 j = 0; j < faceCount; ++j)
+					{
+						const ndInt32 count = faceVertexArray[j];
+						const ndInt32 idx = (normalsArray.GetCount() == faceCount) ? j : 0;
+						for (ndInt32 i = 0; i < count; ++i)
+						{
+							faceNormalIndexArray[start + i] = idx;
+						}
+						start += count;
+					}
+					format.m_normal.m_indexList = &faceNormalIndexArray[0];
+				}
+			}
+
+			// --- UVs ---
+			ndArray<ndInt32> faceUvIndexArray;
+			if (uvArray.GetCount() > 0)
+			{
+				format.m_uv0.m_data = &uvArray[0].m_x;
+				format.m_uv0.m_strideInBytes = sizeof(ndVector);
+
+				if (uvIndices.GetCount() == faceVertexCount)
+				{
+					format.m_uv0.m_indexList = &uvIndices[0];
+				}
+				else if (uvArray.GetCount() == pointCount)
+				{
+					format.m_uv0.m_indexList = &faceVertexIndices[0];
+				}
+				else if (uvArray.GetCount() == faceVertexCount)
+				{
+					BuildSequentialIndices(faceUvIndexArray, faceVertexCount);
+					format.m_uv0.m_indexList = &faceUvIndexArray[0];
+				}
+				else
+				{
+					// uniform or constant
+					faceUvIndexArray.SetCount(faceVertexCount);
+					ndInt32 start = 0;
+					for (ndInt32 j = 0; j < faceCount; ++j)
+					{
+						const ndInt32 count = faceVertexArray[j];
+						const ndInt32 idx = (uvArray.GetCount() == faceCount) ? j : 0;
+						for (ndInt32 i = 0; i < count; ++i)
+						{
+							faceUvIndexArray[start + i] = idx;
+						}
+						start += count;
+					}
+					format.m_uv0.m_indexList = &faceUvIndexArray[0];
+				}
+			}
+
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect());
+			geometry->GetMaterials().PushBack(ndMeshEffect::ndMaterial());
+			geometry->BuildFromIndexList(&format);
+
 			node->GetInfo()->SetGeometry(geometry);
+			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
 
 			// set the collision 
 			if (dynamicBody)
@@ -880,36 +1077,37 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 					instance = ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f));
 					if (!instance)
 					{
-						// this mesh is a flap plane and it could be upside down
-						// just duplicate the faces
-						optimize = false;
-						ndInt32 indexStart = 0;
-						bool hasUv = uvArray.GetCount() == faceVertexIndices.GetCount();
-						bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
-						const ndInt32 facesCount = ndInt32 (faceVertexArray.GetCount());
-						for (ndInt32 j = 0; j < facesCount; ++j)
-						{
-							const ndInt32 indexCount = faceVertexArray[j];
-							faceVertexArray.PushBack(indexCount);
-							for (ndInt32 i = indexCount - 1; i >= 0 ; --i)
-							{
-								if (hasNormals)
-								{
-									const ndVector normal(normalsArray[indexStart + i]);
-									normalsArray.PushBack(normal.Scale(-1.0f));
-								}
-								if (hasUv)
-								{
-									const ndVector uv(uvArray[indexStart + i]);
-									uvArray.PushBack(uv);
-								}
-								ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
-								faceVertexIndices.PushBack(vertexIndex);
-							}
-							indexStart += indexCount;
-						}
-						ndSharedPtr<ndMeshEffect> overideGeometry(CreateGeometry());
-						node->GetInfo()->SetGeometry(overideGeometry);
+						ndAssert(0);
+						//// this mesh is a flat plane and it could be upside down
+						//// just duplicate the faces
+						//optimize = false;
+						//ndInt32 indexStart = 0;
+						//bool hasUv = uvArray.GetCount() == faceVertexIndices.GetCount();
+						//bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
+						//const ndInt32 facesCount = ndInt32 (faceVertexArray.GetCount());
+						//for (ndInt32 j = 0; j < facesCount; ++j)
+						//{
+						//	const ndInt32 indexCount = faceVertexArray[j];
+						//	faceVertexArray.PushBack(indexCount);
+						//	for (ndInt32 i = indexCount - 1; i >= 0 ; --i)
+						//	{
+						//		if (hasNormals)
+						//		{
+						//			const ndVector normal(normalsArray[indexStart + i]);
+						//			normalsArray.PushBack(normal.Scale(-1.0f));
+						//		}
+						//		if (hasUv)
+						//		{
+						//			const ndVector uv(uvArray[indexStart + i]);
+						//			uvArray.PushBack(uv);
+						//		}
+						//		ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
+						//		faceVertexIndices.PushBack(vertexIndex);
+						//	}
+						//	indexStart += indexCount;
+						//}
+						//ndSharedPtr<ndMeshEffect> overideGeometry(CreateGeometry());
+						//node->GetInfo()->SetGeometry(overideGeometry);
 					}
 				}
 				if (!instance)

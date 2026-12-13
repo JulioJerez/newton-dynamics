@@ -65,7 +65,7 @@ ndMesh::ndMesh()
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
-	,m_primitiveType(m_polygonalMesh)
+	,m_primitiveType(m_none)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
@@ -90,7 +90,7 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
-	,m_primitiveType(m_polygonalMesh)
+	,m_primitiveType(m_none)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
@@ -100,6 +100,7 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 
 	if (m_mesh->GetVertexCount())
 	{
+		m_primitiveType = m_polygonalMesh;
 		switch (mapping)
 		{
 			//case m_capsule:
@@ -368,8 +369,9 @@ const char* ndMesh::GetPrimitiveType(ndGeometryPrimitiveType type) const
 			return "champheredCylinder";
 		case m_polygonalMesh:
 			return "polygonalMesh";
+		default:;
 	}
-	return "polygonalMesh";
+	return "none";
 }
 
 ndMesh::ndPrimitveTypeParameters ndMesh::GetPrimitiveTypeParameters() const
@@ -873,6 +875,7 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 				node->m_primitiveParameters.m_sphere.m_radius *= scale.m_x;
 				break;
 
+			case m_none:
 			case m_polygonalMesh:
 				//do nothing
 				break;

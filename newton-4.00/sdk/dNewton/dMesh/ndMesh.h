@@ -85,6 +85,7 @@ class ndMesh : public ndClassAlloc
 
 	enum ndGeometryPrimitiveType
 	{
+		m_none,
 		m_cube,
 		m_cone,
 		m_sphere,

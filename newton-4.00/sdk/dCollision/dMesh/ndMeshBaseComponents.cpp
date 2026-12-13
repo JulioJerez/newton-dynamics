@@ -961,7 +961,7 @@ ndBody* ndMeshBody::CreateObject() const
 	return nullptr;
 }
 
-void ndMeshBody::ApplyTransform(const ndMatrix& matrix)
+void ndMeshBody::ApplyTransform(const ndMatrix&)
 {
 	//ndAssert(0);
 	//do nothing
