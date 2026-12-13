@@ -98,86 +98,6 @@ void ndUsdImportExport::WriteHierarchy(const ndMesh* const rootNode, const ndStr
 	EndMeshNode(rootNode, indent);
 }
 
-const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
-{
-	//const char* nodeClassName = "Mesh";
-	switch (node->GetGeometryPrimitiveType())
-	{
-		case ndMesh::m_cube:
-		{
-			return "Cube";
-		}
-
-		case ndMesh::m_polygonalMesh:
-		{
-			return "Mesh";
-		}
-
-		default:
-			ndAssert(0);
-	}
-	return "Mesh";
-}
-
-void ndUsdImportExport::WriteNodeMeta(const ndMesh* const node, const ndString& indent)
-{
-	if (node->GetRigidBody())
-	{
-		const ndMeshBodyDynamic* const body = static_cast<ndMeshBodyDynamic*>(const_cast<ndMeshBody*>(*node->GetRigidBody()));
-		fprintf(m_file, "%s(\n", indent.GetStr());
-		ndString schema("prepend apiSchemas = [\"PhysicsCollisionAPI\", \"PhysicsRigidBodyAPI\"");
-		if (body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeTree::StaticClassName()) ||
-			body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeConvexHull::StaticClassName()))
-		{
-			schema += ", \"PhysicsMeshCollisionAPI\"";
-		}
-		if (body->m_invMass.m_w > 0.0f)
-		{
-			schema += ", \"PhysicsMassAPI\"";
-		}
-		if (m_pair.Find(node))
-		{
-			schema += ", \"PhysicsFilteredPairsAPI\"";
-		}
-		schema += "]";
-
-		fprintf(m_file, "   %s%s\n", indent.GetStr(), schema.GetStr());
-		fprintf(m_file, "%s)\n", indent.GetStr());
-	}
-}
-
-void ndUsdImportExport::BeginMeshNode(const ndMesh* const node, const ndString& indent)
-{
-	// special case the parent node
-	if (!node->GetAsMesh())
-	{
-		return;
-	}
-	if (!node->GetParent())
-	{
-		fprintf(m_file, "%sdef Xform \"%s\"\n", indent.GetStr(), node->GetName().GetStr());
-		fprintf(m_file, "%s{\n", indent.GetStr());
-
-		// write the physics node
-		fprintf(m_file, "%s   %s\n", indent.GetStr(), "def PhysicsScene \"PhysicsScene\"");
-		fprintf(m_file, "%s   {\n", indent.GetStr());
-		fprintf(m_file, "%s   }\n", indent.GetStr());
-		return;
-	}
-
-	fprintf(m_file, "%sdef %s \"%s\"\n", indent.GetStr(), GetNodeType(node), node->GetName().GetStr());
-	WriteNodeMeta(node, indent);
-	fprintf(m_file, "%s{\n", indent.GetStr());
-}
-
-void ndUsdImportExport::EndMeshNode(const ndMesh* const node, const ndString& indent)
-{
-	if (node->GetAsMesh())
-	{
-		fprintf(m_file, "%s}\n", indent.GetStr());
-	}
-}
-
 void ndUsdImportExport::BuildCollingPairs()
 {
 	ndArray<const ndMesh*> nodes;
@@ -260,4 +180,190 @@ void ndUsdImportExport::BuildCollingPairs()
 			}
 		}
 	}
+}
+
+const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
+{
+	//const char* nodeClassName = "Mesh";
+	switch (node->GetGeometryPrimitiveType())
+	{
+		case ndMesh::m_cube:
+		{
+			return "Cube";
+		}
+
+		case ndMesh::m_polygonalMesh:
+		{
+			return "Mesh";
+		}
+
+		default:
+			ndAssert(0);
+	}
+	return "Mesh";
+}
+
+void ndUsdImportExport::EndMeshNode(const ndMesh* const node, const ndString& indent)
+{
+	if (node->GetAsMesh())
+	{
+		fprintf(m_file, "%s}\n", indent.GetStr());
+	}
+}
+
+void ndUsdImportExport::BeginMeshNode(const ndMesh* const node, const ndString& indent)
+{
+	// special case the parent node
+	if (!node->GetAsMesh())
+	{
+		return;
+	}
+	if (!node->GetParent())
+	{
+		fprintf(m_file, "%sdef Xform \"%s\"\n", indent.GetStr(), node->GetName().GetStr());
+		fprintf(m_file, "%s{\n", indent.GetStr());
+
+		// write the physics node
+		fprintf(m_file, "%s   %s\n", indent.GetStr(), "def PhysicsScene \"PhysicsScene\"");
+		fprintf(m_file, "%s   {\n", indent.GetStr());
+		fprintf(m_file, "%s   }\n", indent.GetStr());
+		return;
+	}
+
+	fprintf(m_file, "%sdef %s \"%s\"\n", indent.GetStr(), GetNodeType(node), node->GetName().GetStr());
+	WriteNodeMeta(node, indent);
+	fprintf(m_file, "%s{\n", indent.GetStr());
+	switch (node->GetGeometryPrimitiveType())
+	{
+		case ndMesh::m_cube:
+		{
+			WriteCubeProperties(node, indent + "   ");
+			break;
+		}
+		default:
+			ndAssert(0);
+	}
+	
+}
+
+void ndUsdImportExport::WriteNodeMeta(const ndMesh* const node, const ndString& indent)
+{
+	if (node->GetRigidBody())
+	{
+		const ndMeshBodyDynamic* const body = static_cast<ndMeshBodyDynamic*>(const_cast<ndMeshBody*>(*node->GetRigidBody()));
+		fprintf(m_file, "%s(\n", indent.GetStr());
+		ndString schema("prepend apiSchemas = [\"PhysicsCollisionAPI\", \"PhysicsRigidBodyAPI\"");
+		if (body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeTree::StaticClassName()) ||
+			body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeConvexHull::StaticClassName()))
+		{
+			schema += ", \"PhysicsMeshCollisionAPI\"";
+		}
+		if (body->m_invMass.m_w > 0.0f)
+		{
+			schema += ", \"PhysicsMassAPI\"";
+		}
+		if (m_pair.Find(node))
+		{
+			schema += ", \"PhysicsFilteredPairsAPI\"";
+		}
+		schema += "]";
+
+		fprintf(m_file, "   %s%s\n", indent.GetStr(), schema.GetStr());
+		fprintf(m_file, "%s)\n", indent.GetStr());
+	}
+}
+
+void ndUsdImportExport::WriteMaterialProperty(const ndMesh* const node, const ndString& indent)
+{
+	ndSharedPtr<ndMeshEffect> geometry(node->GetGeometry());
+	ndAssert(geometry);
+	const ndMeshEffect::ndMaterial& material = geometry->GetMaterials()[0];
+	fprintf(m_file, "%scolor3f[] primvars:displayColor = [(%g, %g, %g)]\n", indent.GetStr(), material.m_diffuse.m_x, material.m_diffuse.m_y, material.m_diffuse.m_z);
+}
+
+void ndUsdImportExport::WriteTransformProperty(const ndMesh* const node, const ndString& indent)
+{
+	ndMatrix matrix(node->GetMatrix());
+	ndVector euler0;
+	ndVector euler (matrix.CalcPitchYawRoll(euler0).Scale(ndRadToDegree));
+	ndVector scale(ndVector::m_one);
+
+	ndMesh::ndPrimitveTypeParameters parameters(node->GetPrimitiveTypeParameters());
+	switch (node->GetGeometryPrimitiveType())
+	{
+		case ndMesh::m_cube:
+		{
+			scale.m_x = parameters.m_box.m_x;
+			scale.m_y = parameters.m_box.m_y;
+			scale.m_z = parameters.m_box.m_z;
+			break;
+		}
+
+		case ndMesh::m_polygonalMesh:
+		{
+			ndAssert(0);
+			//return "Mesh";
+		}
+
+		default:
+			ndAssert(0);
+	}
+
+	fprintf(m_file, "%sdouble3 xformOp:scale = (%g, %g, %g)\n", indent.GetStr(), scale.m_x, scale.m_y, scale.m_z);
+	fprintf(m_file, "%sdouble3 xformOp:rotateXYZ = (%g, %g, %g)\n", indent.GetStr(), euler.m_x, euler.m_y, euler.m_z);
+	fprintf(m_file, "%sdouble3 xformOp:translate = (%g, %g, %g)\n", indent.GetStr(), matrix.m_posit.m_x, matrix.m_posit.m_y, matrix.m_posit.m_z);
+	fprintf(m_file, "%suniform token[] xformOpOrder = [\"xformOp:translate\", \"xformOp:rotateXYZ\", \"xformOp:scale\"]\n", indent.GetStr());
+}
+
+void ndUsdImportExport::WriteCollisionProperty(const ndMesh* const node, const ndString& indent)
+{
+	ndTree<PairBucket, const ndMesh*>::ndNode* const pairsBucketPtr = m_pair.Find(node);
+	if (!pairsBucketPtr)
+	{
+		return;
+	}
+
+	const ndString tag("/");
+	if (pairsBucketPtr->GetInfo().GetCount() == 1)
+	{
+		// special case of one pair
+		ndString chain("");
+		for (const ndMesh* chainNode = pairsBucketPtr->GetInfo().GetRoot()->GetKey(); chainNode; chainNode = chainNode->GetParent())
+		{
+			chain = tag + chainNode->GetName() + chain;
+		}
+		fprintf(m_file, "%sprepend rel physics:filteredPairs = <%s>\n", indent.GetStr(), chain.GetStr());
+	}
+	else
+	{
+		fprintf(m_file, "%sprepend rel physics:filteredPairs = [\n", indent.GetStr());
+		PairBucket::Iterator it(pairsBucketPtr->GetInfo());
+		for (it.Begin(); it; )
+		{
+			ndString chain("");
+			for (const ndMesh* chainNode = it.GetKey(); chainNode; chainNode = chainNode->GetParent())
+			{
+				chain = tag + chainNode->GetName() + chain;
+			}
+			it++;
+			if (it)
+			{
+				fprintf(m_file, "%s   <%s>,\n", indent.GetStr(), chain.GetStr());
+			}
+			else
+			{
+				fprintf(m_file, "%s   <%s>\n", indent.GetStr(), chain.GetStr());
+			}
+		}
+		fprintf(m_file, "%s]\n", indent.GetStr());
+	}
+}
+
+void ndUsdImportExport::WriteCubeProperties(const ndMesh* const node, const ndString& indent)
+{
+	// write the material properties 
+	WriteMaterialProperty(node, indent);
+	WriteTransformProperty(node, indent);
+	WriteCollisionProperty(node, indent);
+	fprintf(m_file, "%sdouble size = 1\n", indent.GetStr());
 }

@@ -44,6 +44,11 @@ class ndUsdImportExport : public ndRenderMeshLoader
 	void BeginMeshNode(const ndMesh* const node, const ndString& indent);
 	void EndMeshNode(const ndMesh* const node, const ndString& indent);
 
+	void WriteMaterialProperty(const ndMesh* const node, const ndString& indent);
+	void WriteCollisionProperty(const ndMesh* const node, const ndString& indent);
+	void WriteTransformProperty(const ndMesh* const node, const ndString& indent);
+	void WriteCubeProperties(const ndMesh* const node, const ndString& indent);
+
 	void BuildCollingPairs();
 	const char* GetNodeType(const ndMesh* const node) const;
 
