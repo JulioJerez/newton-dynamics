@@ -84,11 +84,14 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		stage.Traverse(this, ProcessJoints);
 
 		SaveCollidingPairs();
+
+		ApplyMassDistribution();
 	}
 
 	void ApplyTransforms();
 	void SaveCollidingPairs();
 	void ReadConfigParameters();
+	void ApplyMassDistribution();
 	void CollapseCollisionOnlyNodes();
 	void BuildComplementCollidingPairs();
 
@@ -96,111 +99,21 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 	bool ProcessHierarchy(const UsdPrim& prim);
 	bool ProcessCloseLoops(const UsdPrim& prim);
 
-	static bool ProcessHierarchy(void* context, const UsdPrim& prim)
-	{
-		ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
-		return filter.ProcessHierarchy(prim);
-	}
+	static bool ProcessJoints(void* context, const UsdPrim& prim);
+	static bool ProcessHierarchy(void* context, const UsdPrim& prim);
+	static bool ProcessCloseLoops(void* context, const UsdPrim& prim);
 
-	static bool ProcessJoints(void* context, const UsdPrim& prim)
-	{
-		ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
-		return filter.ProcessJoints(prim);
-	}
-
-	static bool ProcessCloseLoops(void* context, const UsdPrim& prim)
-	{
-		ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
-		return filter.ProcessCloseLoops(prim);
-	}
-
-	ndFloat32 GetFloat(const PrimSpec* const spec, PropNameId id) const
-	{
-		const float* const q = spec->property_value(id)->as_float();
-		if (q)
-		{
-			return q[0];
-		}
-		else
-		{
-			const double* const qd = spec->property_value(id)->as_double();
-			if (qd)
-			{
-				return ndReal(qd[0]);
-			}
-		}
-		return ndReal(0.0f);
-	}
-
-	ndVector GetVector3(const PrimSpec* const spec, PropNameId id) const
-	{
-		const float* const q = spec->property_value(id)->as_float3();
-		if (q)
-		{
-			return ndVector(q[0], q[1], q[2], ndReal (0.0f));
-		}
-		else
-		{
-			const double* const qd = spec->property_value(id)->as_double3();
-			if (qd)
-			{
-				return ndVector(ndReal(qd[0]), ndReal(qd[1]), ndReal(qd[2]), ndReal(0.0f));
-			}
-		}
-		return ndVector::m_zero;
-	}
-
-	ndVector GetVector4(const PrimSpec* const spec, PropNameId id) const
-	{
-		const float* const q = spec->property_value(id)->as_float4();
-		if (q)
-		{
-			return ndVector(q[0], q[1], q[2], q[3]);
-		}
-		else
-		{
-			const double* const qd = spec->property_value(id)->as_double4();
-			if (qd)
-			{
-				return ndVector(ndReal(qd[0]), ndReal(qd[1]), ndReal(qd[2]), ndReal(qd[3]));
-			}
-		}
-		return ndVector::m_zero;
-	}
-
-	ndMatrix GetMatrix(const PrimSpec* const spec, PropNameId id) const
-	{
-		const float* const q = spec->property_value(id)->as_matrix4f();
-		if (q)
-		{
-			ndMatrix matrix;
-			for (ndInt32 i = 0; i < 16; ++i)
-			{
-				matrix[i / 4][i & 3] = ndFloat32(q[i]);
-			}
-			return matrix;
-		}
-		else
-		{
-			const double* const qd = spec->property_value(id)->as_matrix4d();
-			if (qd)
-			{
-				ndMatrix matrix;
-				for (ndInt32 i = 0; i < 16; ++i)
-				{
-					matrix[i / 4][i & 3] = ndFloat32(qd[i]);
-				}
-				return matrix;
-			}
-		}
-		return ndGetIdentityMatrix();
-	}
+	ndFloat32 GetFloat(const PrimSpec* const spec, PropNameId id) const;
+	ndMatrix GetMatrix(const PrimSpec* const spec, PropNameId id) const;
+	ndVector GetVector3(const PrimSpec* const spec, PropNameId id) const;
+	ndVector GetVector4(const PrimSpec* const spec, PropNameId id) const;
 
 	ndMatrix m_cordinateRotation;
 	const Stage* m_stage;
 	ndString m_worldRootNode;
 	ndString m_articulationRootNode;
 	ndSharedPtr<ndMesh> m_mesh;
+	ndTree<ndFloat32, const ndMesh*> m_explictMass;
 	ndTree<ndInt32, const ndMesh*> m_collisionOnlyNodes;
 	ndTree<ndInt32, CollidinPairKey> m_collisionPairsFilter;
 	ndFloat32 m_metersPerUnit;
@@ -221,7 +134,6 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // PhysicsRigidBodyAPI
 // PhysicsCollisionAPI
 // PhysicsFilteredPairsAPI
-
 
 // node not handle at thsi time
 // 
@@ -337,12 +249,7 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // ParticleField3DGaussianSplat | concrete | rendered | Next Vulkan / RT Gaussian carrier plus 26.08 fallbacks and validation |
 
 
-#if 1
-void Debug(const char* const)
-{
-}
-#else
-
+#if 0
 void Debug(const char* const path)
 {
 	char* names[] =
@@ -387,6 +294,10 @@ void Debug(const char* const path)
 			loader.SaveMesh(path);
 		}
 	}
+}
+#else
+void Debug(const char* const)
+{
 }
 #endif
 
@@ -443,6 +354,106 @@ int main(int argc, char** argv)
 
 	Debug(src.GetPath().GetStr());
 	return 0;
+}
+
+bool ParcelContext::ProcessHierarchy(void* context, const UsdPrim& prim)
+{
+	ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
+	return filter.ProcessHierarchy(prim);
+}
+
+bool ParcelContext::ProcessJoints(void* context, const UsdPrim& prim)
+{
+	ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
+	return filter.ProcessJoints(prim);
+}
+
+bool ParcelContext::ProcessCloseLoops(void* context, const UsdPrim& prim)
+{
+	ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
+	return filter.ProcessCloseLoops(prim);
+}
+
+ndFloat32 ParcelContext::GetFloat(const PrimSpec* const spec, PropNameId id) const
+{
+	const float* const q = spec->property_value(id)->as_float();
+	if (q)
+	{
+		return q[0];
+	}
+	else
+	{
+		const double* const qd = spec->property_value(id)->as_double();
+		if (qd)
+		{
+			return ndReal(qd[0]);
+		}
+	}
+	return ndReal(0.0f);
+}
+
+ndVector ParcelContext::GetVector3(const PrimSpec* const spec, PropNameId id) const
+{
+	const float* const q = spec->property_value(id)->as_float3();
+	if (q)
+	{
+		return ndVector(q[0], q[1], q[2], ndReal(0.0f));
+	}
+	else
+	{
+		const double* const qd = spec->property_value(id)->as_double3();
+		if (qd)
+		{
+			return ndVector(ndReal(qd[0]), ndReal(qd[1]), ndReal(qd[2]), ndReal(0.0f));
+		}
+	}
+	return ndVector::m_zero;
+}
+
+ndVector ParcelContext::GetVector4(const PrimSpec* const spec, PropNameId id) const
+{
+	const float* const q = spec->property_value(id)->as_float4();
+	if (q)
+	{
+		return ndVector(q[0], q[1], q[2], q[3]);
+	}
+	else
+	{
+		const double* const qd = spec->property_value(id)->as_double4();
+		if (qd)
+		{
+			return ndVector(ndReal(qd[0]), ndReal(qd[1]), ndReal(qd[2]), ndReal(qd[3]));
+		}
+	}
+	return ndVector::m_zero;
+}
+
+ndMatrix ParcelContext::GetMatrix(const PrimSpec* const spec, PropNameId id) const
+{
+	const float* const q = spec->property_value(id)->as_matrix4f();
+	if (q)
+	{
+		ndMatrix matrix;
+		for (ndInt32 i = 0; i < 16; ++i)
+		{
+			matrix[i / 4][i & 3] = ndFloat32(q[i]);
+		}
+		return matrix;
+	}
+	else
+	{
+		const double* const qd = spec->property_value(id)->as_matrix4d();
+		if (qd)
+		{
+			ndMatrix matrix;
+			for (ndInt32 i = 0; i < 16; ++i)
+			{
+				matrix[i / 4][i & 3] = ndFloat32(qd[i]);
+			}
+			return matrix;
+		}
+	}
+	return ndGetIdentityMatrix();
 }
 
 bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
@@ -504,7 +515,6 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		const PrimSpec* const parentSpec = parent.GetPrimSpec();
 		if (parentSpec)
 		{
-			const ndString xxx(parentSpec->name().c_str());
 			const ParcelContext::ndNode* const parentNode = Find(parentSpec);
 			if (!parentNode)
 			{
@@ -516,6 +526,7 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 
 		bool m_hasRididBody = false;
 		bool m_hasCollission = false;
+		bool m_hasExplicitMass = false;
 
 		const PrimMetadata& metaData = spec->meta();
 		ndMeshBodyDynamic* dynamicBody = nullptr;
@@ -558,6 +569,11 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 						m_hasCollission = true;
 					}
 
+					if (!strcmp(keyword, "PhysicsMassAPI"))
+					{
+						m_hasExplicitMass = true;
+					}
+
 					if (!strcmp(keyword, "PhysicsArticulationRootAPI"))
 					{
 						m_articulationRootNode = name;
@@ -572,6 +588,13 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 					ndAssert(0);
 				}
 			}
+		}
+
+		if (dynamicBody)
+		{
+			// Default USD density (1000.0 kg/m^3); 
+			// overridden below if physics:density or physics:mass is authored
+			dynamicBody->m_invMass.m_w = 1000.0f;
 		}
 
 		if (m_hasCollission && !m_hasRididBody)
@@ -612,11 +635,19 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			}
 			else if (proName == "physics:mass")
 			{
-				ndFloat32 mass = GetFloat (spec, slot.name_id);
+				ndFloat32 mass = m_kilogramPerUnit * GetFloat (spec, slot.name_id);
 				if (mass > ndFloat32(0.0f))
 				{
-					dynamicBody->m_invMass = ndFloat32(1.0f) / mass;
+					ndAssert(dynamicBody);
+					dynamicBody->m_invMass.m_w = ndFloat32(1.0f) / mass;
+					m_explictMass.Insert(0.0f, *node->GetInfo());
 				}
+			}
+			else if (proName == "physics:density")
+			{
+				// using m_invMass to satore the volume density
+				ndFloat32 density = GetFloat(spec, slot.name_id);
+				dynamicBody->m_invMass.m_w = density * m_kilogramPerUnit / (m_metersPerUnit * m_metersPerUnit * m_metersPerUnit);
 			}
 			else if (proName == "physics:centerofmass")
 			{
@@ -1068,55 +1099,63 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			// set the collision 
 			if (dynamicBody)
 			{
-				ndSharedPtr<ndShapeInstance> instance(nullptr);
-				bool optimize = true;
+				//ndSharedPtr<ndShapeInstance> instance(nullptr);
+				////bool optimize = true;
+				//if (meshIsConvexHull)
+				//{
+				//	// try making a convex hull
+				//	//node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_convexHull);
+				//	instance = ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f));
+				//	if (!instance)
+				//	{
+				//		// this mesh is a flat plane and it could be upside down
+				//		// just duplicate the faces
+				//		//optimize = false;
+				//		//ndInt32 indexStart = 0;
+				//		//bool hasUv = uvArray.GetCount() == faceVertexIndices.GetCount();
+				//		//bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
+				//		//const ndInt32 facesCount = ndInt32 (faceVertexArray.GetCount());
+				//		//for (ndInt32 j = 0; j < facesCount; ++j)
+				//		//{
+				//		//	const ndInt32 indexCount = faceVertexArray[j];
+				//		//	faceVertexArray.PushBack(indexCount);
+				//		//	for (ndInt32 i = indexCount - 1; i >= 0 ; --i)
+				//		//	{
+				//		//		if (hasNormals)
+				//		//		{
+				//		//			const ndVector normal(normalsArray[indexStart + i]);
+				//		//			normalsArray.PushBack(normal.Scale(-1.0f));
+				//		//		}
+				//		//		if (hasUv)
+				//		//		{
+				//		//			const ndVector uv(uvArray[indexStart + i]);
+				//		//			uvArray.PushBack(uv);
+				//		//		}
+				//		//		ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
+				//		//		faceVertexIndices.PushBack(vertexIndex);
+				//		//	}
+				//		//	indexStart += indexCount;
+				//		//}
+				//		//ndSharedPtr<ndMeshEffect> overideGeometry(CreateGeometry());
+				//		//node->GetInfo()->SetGeometry(overideGeometry);
+				//	}
+				//}
+				//if (!instance)
+				//{
+				//	// if convex hull fails, make a static mesh collision
+				//	node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
+				//	instance = ndSharedPtr<ndShapeInstance>(node->GetInfo()->GetGeometry()->CreateCollisionTree(optimize));
+				//}
+				//instance->Serialize(&dynamicBody->m_shapeInstance);
 				if (meshIsConvexHull)
 				{
-					// try making a convex hull
-					node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_convexHull);
-					instance = ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f));
-					if (!instance)
+					ndSharedPtr<ndShapeInstance> instance (ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f)));
+					if (instance)
 					{
-						ndAssert(0);
-						//// this mesh is a flat plane and it could be upside down
-						//// just duplicate the faces
-						//optimize = false;
-						//ndInt32 indexStart = 0;
-						//bool hasUv = uvArray.GetCount() == faceVertexIndices.GetCount();
-						//bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
-						//const ndInt32 facesCount = ndInt32 (faceVertexArray.GetCount());
-						//for (ndInt32 j = 0; j < facesCount; ++j)
-						//{
-						//	const ndInt32 indexCount = faceVertexArray[j];
-						//	faceVertexArray.PushBack(indexCount);
-						//	for (ndInt32 i = indexCount - 1; i >= 0 ; --i)
-						//	{
-						//		if (hasNormals)
-						//		{
-						//			const ndVector normal(normalsArray[indexStart + i]);
-						//			normalsArray.PushBack(normal.Scale(-1.0f));
-						//		}
-						//		if (hasUv)
-						//		{
-						//			const ndVector uv(uvArray[indexStart + i]);
-						//			uvArray.PushBack(uv);
-						//		}
-						//		ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
-						//		faceVertexIndices.PushBack(vertexIndex);
-						//	}
-						//	indexStart += indexCount;
-						//}
-						//ndSharedPtr<ndMeshEffect> overideGeometry(CreateGeometry());
-						//node->GetInfo()->SetGeometry(overideGeometry);
+						node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_convexHull);
+						instance->Serialize(&dynamicBody->m_shapeInstance);
 					}
 				}
-				if (!instance)
-				{
-					// if convex hull fails, make a static mesh collision
-					node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
-					instance = ndSharedPtr<ndShapeInstance>(node->GetInfo()->GetGeometry()->CreateCollisionTree(optimize));
-				}
-				instance->Serialize(&dynamicBody->m_shapeInstance);
 			}
 		}
 		else if (!strcmp(keyword, "") ||
@@ -1246,8 +1285,6 @@ void ParcelContext::ReadConfigParameters()
 	m_worldRootNode = metas.defaultPrim.c_str();
 	m_metersPerUnit = ndFloat32(metas.metersPerUnit);
 	m_kilogramPerUnit = ndFloat32(metas.kilogramsPerUnit);
-
-	//m_metersPerUnit = 1.0f;
 
 	ndString upaxis(metas.upAxis.c_str());
 	upaxis.ToLower();
@@ -1734,9 +1771,9 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 	{
 		return;
 	}
-
+	
 	ndSharedPtr<ndMesh> duplicade(m_mesh->CreateClone());
-
+	
 	ndTree<const ndMesh*, const ndMesh*> map;
 	ndFixSizeArray<const ndMesh*, 256> dupStack;
 	ndFixSizeArray<const ndMesh*, 256> meshStack;
@@ -1748,7 +1785,7 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 		const ndMesh* const dupNode = dupStack.Pop();
 		const ndMesh* const meshNode = meshStack.Pop();
 		map.Insert(meshNode, dupNode);
-
+	
 		ndList<ndSharedPtr<ndMesh>>::ndNode* dupPtr = dupNode->GetChildren().GetFirst();
 		ndList<ndSharedPtr<ndMesh>>::ndNode* meshPtr = meshNode->GetChildren().GetFirst();
 		while (dupPtr)
@@ -1761,7 +1798,7 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 	}
 
 	auto CollapseCollisionOnlyNodes = [&](ndMesh* dupNode)
-	{	
+	{
 		ndAssert(map.Find(dupNode));
 		const ndMesh* const meshNode = map.Find(dupNode)->GetInfo();
 		if (dupNode->GetParent() && dupNode->GetParent()->GetRigidBody() && m_collisionOnlyNodes.Find(meshNode))
@@ -1774,7 +1811,9 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 				const ndSharedPtr<ndMesh>& dubChild = dupPtr->GetInfo();
 				ndAssert(map.Find(*dubChild));
 				const ndMesh* const meshChild = map.Find(*dubChild)->GetInfo();
-				numberOfchildrens += m_collisionOnlyNodes.Find(meshChild) ? 1 : 0;
+
+				ndTree<ndInt32, const ndMesh*>::ndNode* const collsionNode = m_collisionOnlyNodes.Find(meshChild);
+				numberOfchildrens += (collsionNode && (collsionNode->GetInfo() == 0)) ? 1 : 0;
 			}
 			ndAssert(numberOfchildrens >= 1);
 			if (numberOfchildrens == 1)
@@ -1785,8 +1824,28 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 
 				// transfer rigid body
 				ndMeshBodyDynamic* const childRigidBody = reinterpret_cast<ndMeshBodyDynamic*>(*child->GetRigidBody());
+				ndMeshBodyDynamic* const parentRigidBody = reinterpret_cast<ndMeshBodyDynamic*>(*parent->GetRigidBody());
+
+				if (m_explictMass.Find(*child) || m_explictMass.Find(*parent))
+				{
+					if (m_explictMass.Find(*parent))
+					{
+						childRigidBody->m_invMass = parentRigidBody->m_invMass;
+					}
+					m_explictMass.Remove(*child);
+					m_explictMass.Insert(0.0f, *parent);
+				}
+
 				childRigidBody->m_shapeInstance.m_localMatrix = childRigidBody->m_shapeInstance.m_localMatrix * child->GetMatrix();
 				parent->SetRigidBody(child->GetRigidBody());
+
+				// Update parent's collision-only flag to 1 ONLY if parent itself was collision-only
+				ndTree<ndInt32, const ndMesh*>::ndNode* const parentColNode = m_collisionOnlyNodes.Find(*parent);
+				if (parentColNode)
+				{
+					parentColNode->GetInfo() = 1;
+				}
+				m_collisionOnlyNodes.Remove(meshNode);
 
 				// transfer geometry
 				parent->SetGeometry(child->GetGeometry());
@@ -1794,15 +1853,14 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 				parent->SetPrimitiveTypeParameters(child->GetPrimitiveTypeParameters());
 				parent->SetGeometryMatrix(child->GetGeometryMatrix() * child->GetMatrix());
 
-				// remove node from mesh and collsion list
+				// remove node from mesh
 				child->GetParent()->RemoveChild(child);
-				m_collisionOnlyNodes.Remove(meshNode);
 			}
 			else
 			{
 				ndAssert(0);
 				// set the parent shape to compound 
-				// and remove all oeth collsion from the collsion only list
+				// and remove all other collision from the collision only list
 				const ndList<ndSharedPtr<ndMesh>>& children = meshNode->GetParent()->GetChildren();
 				for (ndList<ndSharedPtr<ndMesh>>::ndNode* ptr = children.GetFirst(); ptr; ptr = ptr->GetNext())
 				{
@@ -1816,4 +1874,82 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 		}
 	};
 	duplicade->NodeIterator(CollapseCollisionOnlyNodes);
+}
+
+void ParcelContext::ApplyMassDistribution()
+{
+	auto ProccessMassProperties = [&](ndMesh* node)
+	{
+		auto SetMassMatrix = [](ndFloat32 mass, ndMeshBodyKinematic* const body)
+		{
+			ndSharedPtr<ndShapeInstance> instance(body->m_shapeInstance.CreateObject());
+			ndMatrix inertia(instance->CalculateInertia());
+			ndMatrix diagMass(ndGetIdentityMatrix());
+			for (ndInt32 i = 0; i < 3; ++i)
+			{
+				diagMass[i][i] = mass;
+			}
+			inertia = diagMass * inertia;
+
+			ndVector eigenValues(inertia.EigenVectors());
+			body->m_invMass.m_w = ndFloat32(1.0f) / mass;
+			body->m_invMass.m_x = ndFloat32(1.0f) / eigenValues[0];
+			body->m_invMass.m_y = ndFloat32(1.0f) / eigenValues[1];
+			body->m_invMass.m_z = ndFloat32(1.0f) / eigenValues[2];
+
+			ndVector tmp;
+			ndVector angles(inertia.CalcPitchYawRoll(tmp).Scale(ndRadToDegree));
+			angles.m_w = ndFloat32(0.0f);
+			body->m_inertiaPrincipalAxis = angles;
+		};
+		if (m_explictMass.Find(node))
+		{
+			ndMeshBodyKinematic* const body = reinterpret_cast<ndMeshBodyKinematic*>(*node->GetRigidBody());
+			SetMassMatrix(ndFloat32(1.0f) / body->m_invMass.m_w, body);
+		}
+		else if (!m_collisionOnlyNodes.Find(node))
+		{
+			if (node->GetRigidBody())
+			{
+				ndMeshBodyKinematic* const body = reinterpret_cast<ndMeshBodyKinematic*>(*node->GetRigidBody());
+
+				if (body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeCompound::StaticClassName()))
+				{
+					ndAssert(0);
+				}
+				else if (body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeTree::StaticClassName()))
+				{
+					// static mesh never has mass
+					body->m_invMass = ndVector::m_zero;
+				}
+				else if (body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeNull::StaticClassName()))
+				{
+					// Dynamic body with no collider geometry defaults to mass = 1.0 * kilogramsPerUnit
+					body->m_invMass = ndVector::m_one.Scale(ndFloat32(1.0f) / m_kilogramPerUnit);
+					body->m_inertiaPrincipalAxis = ndVector::m_zero;
+				}
+				else if (
+					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeBox::StaticClassName()) ||
+					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeSphere::StaticClassName()))
+				{
+					ndSharedPtr<ndShapeInstance> instance(body->m_shapeInstance.CreateObject());
+
+					ndFloat32 volume = instance->GetVolume();
+					ndFloat32 mass = volume * body->m_invMass.m_w;
+					SetMassMatrix(mass, body);
+				}
+				else
+				{
+					ndAssert(0);
+				}
+			}
+		}
+		else
+		{
+			ndAssert(node->GetRigidBody());
+			ndMeshBodyKinematic* const body = reinterpret_cast<ndMeshBodyKinematic*>(*node->GetRigidBody());
+			body->m_invMass = ndVector::m_zero;
+		}
+	};
+	m_mesh->NodeIterator(ProccessMassProperties);
 }
