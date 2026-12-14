@@ -79,7 +79,7 @@ void ndAssetEditor::ShowPropertiesRigidBodyInfo()
 				{
 					if (scalar > ndFloat32(0.0f))
 					{
-						scalar = ndMax(scalar, ndReal(0.001f));
+						//scalar = ndMax(scalar, ndReal(0.001f));
 						rigidBody->m_invMass.m_w = ndFloat32(1.0f) / scalar;
 
 						ndMeshBodyKinematic* const kinBody = (ndMeshBodyKinematic*)*body;
