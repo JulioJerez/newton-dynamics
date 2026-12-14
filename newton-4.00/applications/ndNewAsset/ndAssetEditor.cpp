@@ -496,10 +496,10 @@ void ndAssetEditor::ShowMainMenuBar()
 				}
 			}
 
-			if (ImGui::MenuItem("Export urda", ""))
+			if (ImGui::MenuItem("Export usd", ""))
 			{
 				char fileName[2048];
-				if (ndGetExportUrdaFileName(fileName, sizeof(fileName) - 1))
+				if (ndGetExportUsdaFileName(fileName, sizeof(fileName) - 1))
 				{
 					ndUsdImportExport loader(*m_renderer);
 					loader.m_mesh = m_mesh;

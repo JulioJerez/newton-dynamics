@@ -200,7 +200,7 @@ bool ndGetImportUsdFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Universal Scene Description *.usd\0*.usd\0*.usda\0*.usda\0*.usdc\0*.usdc\0*.usdz\0*.urdz\0\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Universal Scene Description *.usda\0*.usda\0*.usd\0*.usd\0*.usdc\0*.usdc\0*.usdz\0*.urdz\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -254,7 +254,7 @@ bool ndGetExportFbxFileName(char* const fileName, int maxSize)
 #endif
 }
 
-bool ndGetExportUrdaFileName(char* const fileName, int maxSize)
+bool ndGetExportUsdaFileName(char* const fileName, int maxSize)
 {
 #if (defined(WIN32) || defined(_WIN32))
 	OPENFILENAME ofn;
@@ -272,7 +272,7 @@ bool ndGetExportUrdaFileName(char* const fileName, int maxSize)
 	ofn.lpstrFile = fileName;
 	ofn.lpstrFile[0] = '\0';
 	ofn.nMaxFile = DWORD(maxSize);
-	ofn.lpstrFilter = const_cast<LPSTR>("Unified Robot Description *.urda\0*.urda\0\0");
+	ofn.lpstrFilter = const_cast<LPSTR>("Unified Robot Description *.usda\0*.usda\0\0");
 	ofn.nFilterIndex = 1;
 	ofn.lpstrFileTitle = const_cast<LPSTR>("Newton asset editor");
 	ofn.nMaxFileTitle = 0;
@@ -283,9 +283,9 @@ bool ndGetExportUrdaFileName(char* const fileName, int maxSize)
 	if (state)
 	{
 		char* const ext = strrchr(fileName, '.');
-		if (!ext || strcmp(ext, ".urda"))
+		if (!ext || strcmp(ext, ".usda"))
 		{
-			strcat(fileName, ".urda");
+			strcat(fileName, ".usda");
 		}
 	}
 	return state;

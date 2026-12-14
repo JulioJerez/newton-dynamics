@@ -940,42 +940,6 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				return MapSlot(dataCount);
 			};
 
-			//auto CreateGeometry = [&]()
-			//{
-			//	ndSharedPtr<ndMeshEffect> meshEffect(new ndMeshEffect);
-			//	ndArray<ndMeshEffect::ndMaterial>& materials = meshEffect->GetMaterials();
-			//	materials.PushBack(ndMeshEffect::ndMaterial());
-			//	meshEffect->BeginBuild();
-			//	ndInt32 indexStart = 0;
-			//	const ndVector scale(ndVector(size) & ndVector::m_triplexMask);
-			//	for (ndInt32 j = 0; j < faceVertexArray.GetCount(); ++j)
-			//	{
-			//		meshEffect->BeginBuildFace();
-			//		const ndInt32 indexCount = faceVertexArray[j];
-			//
-			//		bool hasUVs = uvArray.GetCount() == faceVertexIndices.GetCount();
-			//		bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
-			//		for (ndInt32 i = 0; i < indexCount; ++i)
-			//		{
-			//			ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
-			//			const ndBigVector point(scale * pointsArray[vertexIndex]);
-			//			const ndVector normal(hasNormals ? normalsArray[indexStart + i] : ndVector::m_zero);
-			//			const ndVector uv(hasUVs ? uvArray[indexStart + i] : ndVector::m_zero);
-			//
-			//			//const ndVector normal = SampleAttribute(normalsArray, normalIndices, normalInterp, j, vertexIndex, faceVertexIndex);
-			//			meshEffect->AddMaterial(0);
-			//			meshEffect->AddUV0(uv.m_x, uv.m_y);
-			//			meshEffect->AddPoint(point.m_x, point.m_y, point.m_z);
-			//			meshEffect->AddNormal(normal.m_x, normal.m_y, normal.m_z);
-			//		}
-			//		indexStart += indexCount;
-			//		meshEffect->EndBuildFace();
-			//	}
-			//	meshEffect->EndBuild();
-			//	return meshEffect;
-			//};
-			//ndSharedPtr<ndMeshEffect> geometry__(CreateGeometry());
-
 			const ndBigVector scale(ndVector(size)& ndVector::m_triplexMask);
 			for (ndInt32 j = 0; j < pointsArray.GetCount(); ++j)
 			{
@@ -1099,54 +1063,6 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			// set the collision 
 			if (dynamicBody)
 			{
-				//ndSharedPtr<ndShapeInstance> instance(nullptr);
-				////bool optimize = true;
-				//if (meshIsConvexHull)
-				//{
-				//	// try making a convex hull
-				//	//node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_convexHull);
-				//	instance = ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f));
-				//	if (!instance)
-				//	{
-				//		// this mesh is a flat plane and it could be upside down
-				//		// just duplicate the faces
-				//		//optimize = false;
-				//		//ndInt32 indexStart = 0;
-				//		//bool hasUv = uvArray.GetCount() == faceVertexIndices.GetCount();
-				//		//bool hasNormals = normalsArray.GetCount() == faceVertexIndices.GetCount();
-				//		//const ndInt32 facesCount = ndInt32 (faceVertexArray.GetCount());
-				//		//for (ndInt32 j = 0; j < facesCount; ++j)
-				//		//{
-				//		//	const ndInt32 indexCount = faceVertexArray[j];
-				//		//	faceVertexArray.PushBack(indexCount);
-				//		//	for (ndInt32 i = indexCount - 1; i >= 0 ; --i)
-				//		//	{
-				//		//		if (hasNormals)
-				//		//		{
-				//		//			const ndVector normal(normalsArray[indexStart + i]);
-				//		//			normalsArray.PushBack(normal.Scale(-1.0f));
-				//		//		}
-				//		//		if (hasUv)
-				//		//		{
-				//		//			const ndVector uv(uvArray[indexStart + i]);
-				//		//			uvArray.PushBack(uv);
-				//		//		}
-				//		//		ndInt32 vertexIndex = faceVertexIndices[indexStart + i];
-				//		//		faceVertexIndices.PushBack(vertexIndex);
-				//		//	}
-				//		//	indexStart += indexCount;
-				//		//}
-				//		//ndSharedPtr<ndMeshEffect> overideGeometry(CreateGeometry());
-				//		//node->GetInfo()->SetGeometry(overideGeometry);
-				//	}
-				//}
-				//if (!instance)
-				//{
-				//	// if convex hull fails, make a static mesh collision
-				//	node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
-				//	instance = ndSharedPtr<ndShapeInstance>(node->GetInfo()->GetGeometry()->CreateCollisionTree(optimize));
-				//}
-				//instance->Serialize(&dynamicBody->m_shapeInstance);
 				if (meshIsConvexHull)
 				{
 					ndSharedPtr<ndShapeInstance> instance (ndSharedPtr<ndShapeInstance>(geometry->CreateConvexCollision(1.0e-3f)));
@@ -1155,6 +1071,18 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 						node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_convexHull);
 						instance->Serialize(&dynamicBody->m_shapeInstance);
 					}
+					else
+					{
+						node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
+						ndSharedPtr<ndShapeInstance> instance(ndSharedPtr<ndShapeInstance>(geometry->CreateCollisionTree(true)));
+						instance->Serialize(&dynamicBody->m_shapeInstance);
+					}
+				}
+				else
+				{
+					node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
+					ndSharedPtr<ndShapeInstance> instance(ndSharedPtr<ndShapeInstance>(geometry->CreateCollisionTree(true)));
+					instance->Serialize(&dynamicBody->m_shapeInstance);
 				}
 			}
 		}
