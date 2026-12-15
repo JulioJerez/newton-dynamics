@@ -38,7 +38,7 @@ class ndShapeStatic_bvh: public ndShapeStaticMesh, public ndAabbPolygonSoup
 	D_COLLISION_API void *operator new (size_t size);
 	D_COLLISION_API void operator delete (void* ptr);
 
-	D_COLLISION_API void ApplyScale(ndFloat32 scale);
+	D_COLLISION_API void ApplyScale(const ndVector& scale);
 
 	protected:
 	D_COLLISION_API virtual ndShapeInfo GetShapeInfo() const override;

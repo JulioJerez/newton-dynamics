@@ -184,9 +184,13 @@ void ndUsdImportExport::BuildCollingPairs()
 
 const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
 {
-	//const char* nodeClassName = "Mesh";
 	switch (node->GetGeometryPrimitiveType())
 	{
+		case ndMesh::m_sphere:
+		{
+			return "Sphere";
+		}
+
 		case ndMesh::m_cube:
 		{
 			return "Cube";
@@ -235,11 +239,24 @@ void ndUsdImportExport::BeginMeshNode(const ndMesh* const node, const ndString& 
 	fprintf(m_file, "%s{\n", indent.GetStr());
 	switch (node->GetGeometryPrimitiveType())
 	{
+		case ndMesh::m_sphere:
+		{
+			WriteSphereProperties(node, indent + "   ");
+			break;
+		}
+
 		case ndMesh::m_cube:
 		{
 			WriteCubeProperties(node, indent + "   ");
 			break;
 		}
+
+		case ndMesh::m_polygonalMesh:
+		{
+			WriteMeshProperties(node, indent + "   ");
+			break;
+		}
+
 		default:
 			ndAssert(0);
 	}
@@ -273,6 +290,18 @@ void ndUsdImportExport::WriteNodeMeta(const ndMesh* const node, const ndString& 
 	}
 }
 
+void ndUsdImportExport::WriteMassProperty(const ndMesh* const node, const ndString& indent)
+{
+	if (node->GetRigidBody())
+	{
+		const ndMeshBodyDynamic* const body = static_cast<ndMeshBodyDynamic*>(const_cast<ndMeshBody*>(*node->GetRigidBody()));
+		if (body->m_invMass.m_w > ndFloat32(0.0f))
+		{
+			fprintf(m_file, "%sfloat physics:mass = %g\n", indent.GetStr(), ndFloat32 (1.0f) / body->m_invMass.m_w);
+		}
+	}
+}
+
 void ndUsdImportExport::WriteMaterialProperty(const ndMesh* const node, const ndString& indent)
 {
 	ndSharedPtr<ndMeshEffect> geometry(node->GetGeometry());
@@ -291,6 +320,14 @@ void ndUsdImportExport::WriteTransformProperty(const ndMesh* const node, const n
 	ndMesh::ndPrimitveTypeParameters parameters(node->GetPrimitiveTypeParameters());
 	switch (node->GetGeometryPrimitiveType())
 	{
+		case ndMesh::m_sphere:
+		{
+			scale.m_x = parameters.m_sphere.m_radius;
+			scale.m_y = parameters.m_sphere.m_radius;
+			scale.m_z = parameters.m_sphere.m_radius;
+			break;
+		}
+
 		case ndMesh::m_cube:
 		{
 			scale.m_x = parameters.m_box.m_x;
@@ -301,8 +338,10 @@ void ndUsdImportExport::WriteTransformProperty(const ndMesh* const node, const n
 
 		case ndMesh::m_polygonalMesh:
 		{
-			ndAssert(0);
-			//return "Mesh";
+			scale.m_x = ndFloat32(1.0f);
+			scale.m_y = ndFloat32(1.0f);
+			scale.m_z = ndFloat32(1.0f);
+			break;
 		}
 
 		default:
@@ -361,9 +400,115 @@ void ndUsdImportExport::WriteCollisionProperty(const ndMesh* const node, const n
 
 void ndUsdImportExport::WriteCubeProperties(const ndMesh* const node, const ndString& indent)
 {
-	// write the material properties 
+	WriteMassProperty(node, indent);
 	WriteMaterialProperty(node, indent);
 	WriteTransformProperty(node, indent);
 	WriteCollisionProperty(node, indent);
 	fprintf(m_file, "%sdouble size = 1\n", indent.GetStr());
+}
+
+void ndUsdImportExport::WriteSphereProperties(const ndMesh* const node, const ndString& indent)
+{
+	WriteMassProperty(node, indent);
+	WriteMaterialProperty(node, indent);
+	WriteTransformProperty(node, indent);
+	WriteCollisionProperty(node, indent);
+	fprintf(m_file, "%sdouble radius = 1\n", indent.GetStr());
+}
+
+void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndString& indent)
+{
+	WriteMassProperty(node, indent);
+	WriteMaterialProperty(node, indent);
+	WriteTransformProperty(node, indent);
+	WriteCollisionProperty(node, indent);
+	fprintf(m_file, "%suniform token subdivisionScheme = \"none\"\n", indent.GetStr());
+
+	ndSharedPtr<ndMeshEffect> mesh(node->GetGeometry());
+
+	ndArray<ndInt32> vertexIndex;
+	ndArray<ndInt32> faceIndexCount;
+	ndArray<ndVector> pointsArray;
+	ndArray<ndVector> nomalsArray;
+	ndArray<ndVector> uvsArray;
+
+	const ndMatrix geomMatrix(node->GetGeometryMatrix());
+	const ndInt32 vertexCount = mesh->GetVertexCount();
+	const ndInt32 vertexStride = mesh->GetVertexStrideInByte() / ndInt32(sizeof (ndFloat64));
+	const ndFloat64* const vertexPool = mesh->GetVertexPool();
+	for (ndInt32 j = 0; j < vertexCount; ++j)
+	{
+		ndInt32 i = j * vertexStride;
+		const ndVector p(ndFloat32(vertexPool[i + 0]), ndFloat32(vertexPool[i + 1]), ndFloat32(vertexPool[i + 2]), ndFloat32(0.0f));
+		pointsArray.PushBack(geomMatrix.TransformVector(p));
+	}
+
+	ndInt32 mark = mesh->IncLRU();
+	mesh->BeginFace();
+	ndPolyhedra::Iterator iter(**mesh);
+	
+	const ndMeshEffect::ndAttibuteFormat& attributes = mesh->GetVertexAtributes();
+	for (iter.Begin(); iter; iter++)
+	{
+		ndEdge* const edge = &(*iter);
+
+		if ((edge->m_incidentFace > 0) && (edge->m_mark != mark))
+		{
+			ndInt32 indexCount = 0;
+			ndEdge* face = edge;
+			do
+			{
+				indexCount++;
+				face->m_mark = mark;
+				vertexIndex.PushBack(face->m_incidentVertex);
+
+				ndMeshEffect::ndNormal n(attributes.m_normalChannel[ndInt32(face->m_userData)]);
+				nomalsArray.PushBack(geomMatrix.RotateVector(ndVector(ndFloat32(n.m_x), ndFloat32(n.m_y), ndFloat32(n.m_z), ndFloat32(0.0f))));
+
+				ndMeshEffect::ndUV uv(attributes.m_uv0Channel[ndInt32(face->m_userData)]);
+				uvsArray.PushBack(ndVector(ndFloat32(uv.m_u), ndFloat32(uv.m_v), ndFloat32(0.0f), ndFloat32(0.0f)));
+
+				face = face->m_next;
+			} while (face != edge);
+
+			faceIndexCount.PushBack(indexCount);
+		}
+	}
+
+	auto WriteIndexList = [&](const char* const name, const ndArray<ndInt32>& indexList)
+	{
+		fprintf(m_file, "%sint[] %s = [", indent.GetStr(), name);
+		for (ndInt32 i = 0; i < indexList.GetCount() - 1; ++i)
+		{
+			fprintf(m_file, "%d, ", indexList[i]);
+		}
+		fprintf(m_file, "%d]\n", indexList[indexList.GetCount() - 1]);
+	};
+
+	auto WritePointList = [&](const char* const typeName, const char* const propName, const ndArray<ndVector>& points, ndInt32 elements)
+	{
+		auto WritePoint = [&, elements](const ndVector& p)
+		{
+			fprintf(m_file, "(");
+			for (ndInt32 i = 0; i < elements - 1; ++i)
+			{
+				fprintf(m_file, "%g, ", p[i]);
+			}
+			fprintf(m_file, "%g)", p[elements - 1]);
+		};
+		fprintf(m_file, "%s%s[] %s = [", indent.GetStr(), typeName, propName);
+		for (ndInt32 i = 0; i < points.GetCount() - 1; ++i)
+		{
+			WritePoint(points[i]);
+			fprintf(m_file, ", ");
+		}
+		WritePoint(points[points.GetCount() - 1]);
+		fprintf(m_file, "]\n");
+	};
+
+	WriteIndexList("faceVertexCounts", faceIndexCount);
+	WriteIndexList("faceVertexIndices", vertexIndex);
+	WritePointList("point3f", "points", pointsArray, 3);
+	WritePointList("normal3f", "normals", nomalsArray, 3);
+	WritePointList("texCoord2f", "primvars:st", nomalsArray, 2);
 }

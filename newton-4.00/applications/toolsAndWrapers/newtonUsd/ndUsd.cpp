@@ -16,6 +16,32 @@ using namespace lightusd;
 class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 {
 	public:
+	ParcelContext(Stage& stage)
+		:ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>()
+		,m_cordinateRotation(ndGetIdentityMatrix())
+		,m_stage(&stage)
+		,m_worldRootNode("")
+		,m_mesh(nullptr)
+		,m_collisionOnlyNodes()
+		,m_collisionPairsFilter()
+		,m_metersPerUnit(ndFloat32(1.0f))
+		,m_kilogramPerUnit(ndFloat32(1.0f))
+	{
+		ReadConfigParameters();
+		stage.Traverse(this, ProcessHierarchy);
+		stage.Traverse(this, ProcessJoints);
+
+		ApplyTransforms();
+		CollapseCollisionOnlyNodes();
+
+		BuildComplementCollidingPairs();
+		stage.Traverse(this, ProcessCloseLoops);
+
+		SaveCollidingPairs();
+
+		ApplyMassDistribution();
+	}
+
 	class CollidinPairKey
 	{
 		public:
@@ -61,32 +87,6 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		const ndMesh* m_nodeA;
 		const ndMesh* m_nodeB;
 	};
-
-	ParcelContext(Stage& stage)
-		:ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>()
-		,m_cordinateRotation(ndGetIdentityMatrix())
-		,m_stage(&stage)
-		,m_worldRootNode("")
-		,m_mesh(nullptr)
-		,m_collisionOnlyNodes()
-		,m_collisionPairsFilter()
-		,m_metersPerUnit(ndFloat32(1.0f))
-		,m_kilogramPerUnit(ndFloat32(1.0f))
-	{
-		ReadConfigParameters();
-		stage.Traverse(this, ProcessHierarchy);
-		ApplyTransforms();
-
-		CollapseCollisionOnlyNodes();
-
-		BuildComplementCollidingPairs();
-		stage.Traverse(this, ProcessCloseLoops);
-		stage.Traverse(this, ProcessJoints);
-
-		SaveCollidingPairs();
-
-		ApplyMassDistribution();
-	}
 
 	void ApplyTransforms();
 	void SaveCollidingPairs();
@@ -1275,6 +1275,53 @@ void ParcelContext::ApplyTransforms()
 	scaleMatrx[1][1] = m_metersPerUnit;
 	scaleMatrx[2][2] = m_metersPerUnit;
 	m_mesh->ApplyTransform(scaleMatrx * m_cordinateRotation);
+
+	const ndMatrix rotation(m_cordinateRotation);
+	const ndMatrix invRotation(rotation.OrthoInverse());
+	auto ApplyCoordinateSystem = [&](ndMesh* node)
+	{
+		node->SetMatrix(invRotation * node->GetMatrix());
+		node->SetBasePoseMatrix(node->GetBasePoseMatrix() * rotation);
+
+		if (node->GetAsCloseLoopConstraints())
+		{
+			ndCloseLoopConstraints* const loopsJoints = node->GetLoopJoints();
+			for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* loopNode = loopsJoints->m_loopJoints.GetFirst(); loopNode; loopNode = loopNode->GetNext())
+			{
+				ndMeshLoopJoint* const loop = *loopNode->GetInfo();
+				//const ndMesh* const childNode = *loop->m_childNode;
+				//const ndMesh* const parentNode = *loop->m_parentNode;
+				ndMeshJoint* const joint = *loop->m_joint;
+				joint->m_localFrame0 = joint->m_localFrame0 * rotation;
+				joint->m_localFrame1 = joint->m_localFrame1 * rotation;
+			}
+		}
+
+		ndMatrix geomTransform(node->GetGeometryMatrix() * rotation);
+		if (node->GetGeometry())
+		{
+			node->SetGeometryMatrix(ndGetIdentityMatrix());
+			node->GetGeometry()->ApplyTransform(geomTransform);
+		}
+		else
+		{
+			node->SetGeometryMatrix(geomTransform);
+		}
+		if (node->GetRigidBody())
+		{
+			ndMeshBodyDynamic* const rigidBody = reinterpret_cast<ndMeshBodyDynamic*>(*node->GetRigidBody());
+			rigidBody->m_localCentreOfMass = rotation.RotateVector(rigidBody->m_localCentreOfMass);
+			rigidBody->m_shapeInstance.m_localMatrix = rigidBody->m_shapeInstance.m_localMatrix * rotation;
+		}
+
+		const ndList<ndSharedPtr<ndMesh>>& children = node->GetChildren();
+		for (ndList<ndSharedPtr<ndMesh>>::ndNode* ptr = children.GetFirst(); ptr; ptr = ptr->GetNext())
+		{
+			ndMesh* const child = *ptr->GetInfo();
+			child->SetMatrix(child->GetMatrix() * rotation);
+		}
+	};
+	m_mesh->NodeIterator(ApplyCoordinateSystem);
 }
 
 bool ParcelContext::ProcessJoints(const UsdPrim& prim)
@@ -1504,12 +1551,12 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 		}
 	}
 
-	// Disable collisions between the two joined bodies unless collisionEnabled == true
-	if (!collisionEnabled && node0 && node1)
-	{
-		CollidinPairKey pairKey(node0, node1);
-		m_collisionPairsFilter.Remove(pairKey);
-	}
+	//// Disable collisions between the two joined bodies unless collisionEnabled == true
+	//if (!collisionEnabled && node0 && node1)
+	//{
+	//	CollidinPairKey pairKey(node0, node1);
+	//	m_collisionPairsFilter.Remove(pairKey);
+	//}
 
 	// 4. Build local frames and align Newton's X-pin/slider axis to USD's free axis
 	ndMatrix frame0(ndCalculateMatrix(localRot0, localPos0));

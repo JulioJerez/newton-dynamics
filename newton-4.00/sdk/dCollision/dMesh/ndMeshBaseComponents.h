@@ -110,7 +110,7 @@ class ndMeshCollisionShape : public ndClassAlloc
 
 	D_COLLISION_API virtual ~ndMeshCollisionShape();
 	D_COLLISION_API virtual ndShape* CreateObject() const = 0;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) = 0;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) = 0;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent);
 };
@@ -126,7 +126,7 @@ class ndMeshCollisionShapeNull : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 };
@@ -141,8 +141,8 @@ class ndMeshCollisionShapeSphere : public ndMeshCollisionShape
 	D_COLLISION_API virtual ndMeshCollisionShape* Duplicate() const override;
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -160,7 +160,7 @@ class ndMeshCollisionShapeBox : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -180,7 +180,7 @@ class ndMeshCollisionShapeCapsule : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -200,7 +200,7 @@ class ndMeshCollisionShapeCylinder : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -221,7 +221,7 @@ class ndMeshCollisionShapeChamferCylinder : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -240,7 +240,7 @@ class ndMeshCollisionShapeWheel : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 };
@@ -256,7 +256,7 @@ class ndMeshCollisionShapeConvexHull : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -276,7 +276,7 @@ class ndMeshCollisionShapeCompound : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 
@@ -294,7 +294,7 @@ class ndMeshCollisionShapeTree : public ndMeshCollisionShape
 	D_COLLISION_API virtual bool operator==(const ndMeshCollisionShape& other) const override;
 
 	D_COLLISION_API virtual ndShape* CreateObject() const override;
-	D_COLLISION_API virtual void ApplyTransform(const ndMatrix& matrix) override;
+	D_COLLISION_API virtual void ApplyScale(const ndVector& scale) override;
 	D_COLLISION_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
 	D_COLLISION_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
 

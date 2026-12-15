@@ -487,10 +487,11 @@ class ndMeshEffect: public ndPolyhedra
 	D_COLLISION_API ndInt32 GetFaceIndexCount(const ndNode* const faceNode) const;
 	D_COLLISION_API void GetFaceIndex(const ndNode* const faceNode, ndInt32* const indices) const;
 
-	protected:
-	D_COLLISION_API void Init();
 	D_COLLISION_API virtual void BeginFace() override;
 	D_COLLISION_API virtual bool EndFace() override;
+
+	protected:
+	D_COLLISION_API void Init();
 	ndFloat64 QuantizeCoordinade(ndFloat64 val) const;
 
 	bool Sanity() const;

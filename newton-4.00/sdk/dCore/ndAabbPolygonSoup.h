@@ -242,7 +242,7 @@ class ndAabbPolygonSoup: public ndPolygonSoupDatabase
 	D_CORE_API virtual void ForAllSectors(const ndFastAabb& obbAabb, const ndVector& boxDistanceTravel, ndFloat32 maxT, ndAaabbIntersectCallback callback, void* const context) const;
 	D_CORE_API virtual void ForThisSector(const ndAabbPolygonSoup::ndNode* const node, const ndFastAabb& obbAabb, const ndVector& boxDistanceTravel, ndFloat32 maxT, ndAaabbIntersectCallback callback, void* const context) const;
 
-	D_CORE_API void ApplyScale(ndFloat32 scale);
+	D_CORE_API void ApplyScale(const ndVector& scale);
 
 	private:
 	ndNodeBuilder* BuildBottomUp(ndNodeBuilder* const array, ndInt32 count) const;

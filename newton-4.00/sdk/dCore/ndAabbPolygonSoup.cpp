@@ -2097,7 +2097,7 @@ void ndAabbPolygonSoup::ForAllSectors(const ndFastAabb& obbAabbInfo, const ndVec
 	}
 }
 
-void ndAabbPolygonSoup::ApplyScale(ndFloat32 scale)
+void ndAabbPolygonSoup::ApplyScale(const ndVector& scale)
 {
 	if (!m_aabb)
 	{
@@ -2109,12 +2109,13 @@ void ndAabbPolygonSoup::ApplyScale(ndFloat32 scale)
 	stackPool.PushBack(m_aabb);
 
 	ndArray<ndInt8> mask;
-	for (ndInt32 i = 0; i < m_indexCount; ++i)
+	//for (ndInt32 i = 0; i < m_indexCount; ++i)
+	for (ndInt32 i = 0; i < m_vertexCount; ++i)
 	{
 		mask.PushBack(0);
 	}
 
-	const ndVector resize(scale);
+	const ndVector resize(scale & ndVector::m_triplexMask);
 	while (stackPool.GetCount())
 	{
 		ndNode* const me = stackPool.Pop();
@@ -2128,13 +2129,34 @@ void ndAabbPolygonSoup::ApplyScale(ndFloat32 scale)
 			ndInt32 vCount = ndInt32(me->m_leftInfo.GetCount());
 			if (vCount > 0)
 			{
+				ndInt32 faceNormal = ndInt32(m_indices[vCount + 1]);
+				ndAssert(faceNormal < m_vertexCount);
+				if (!mask[faceNormal])
+				{
+					mask[faceNormal] = 1;
+					const ndVector normal(vertexArray[faceNormal]);
+					const ndVector dir((resize * normal).Normalize());
+					vertexArray[faceNormal] = dir;
+				}
+
 				for (ndInt32 i = 0; i < vCount; i++)
 				{
 					ndInt32 index = m_indices[indexStart + i];
+					ndAssert(index < m_vertexCount);
 					if (!mask[index])
 					{
 						mask[index] = 1;
 						vertexArray[index] = vertexArray[index] * resize;
+					}
+
+					ndInt32 normalIndex = ndInt32(m_indices[vCount + 2 + i] & (~D_CONCAVE_EDGE_MASK));
+					ndAssert(normalIndex < m_vertexCount);
+					if (!mask[normalIndex])
+					{
+						mask[normalIndex] = 1;
+						const ndVector normal(vertexArray[normalIndex]);
+						const ndVector dir((resize * normal).Normalize());
+						vertexArray[normalIndex] = dir;
 					}
 				}
 			}
@@ -2151,13 +2173,33 @@ void ndAabbPolygonSoup::ApplyScale(ndFloat32 scale)
 			ndInt32 vCount = ndInt32(me->m_rightInfo.GetCount());
 			if (vCount > 0)
 			{
+				ndInt32 faceNormal = ndInt32(m_indices[vCount + 1]);
+				ndAssert(faceNormal < m_vertexCount);
+				if (!mask[faceNormal])
+				{
+					mask[faceNormal] = 1;
+					const ndVector normal(vertexArray[faceNormal]);
+					const ndVector dir((resize * normal).Normalize());
+					vertexArray[faceNormal] = dir;
+				}
+
 				for (ndInt32 i = 0; i < vCount; i++)
 				{
 					ndInt32 index = m_indices[indexStart + i];
+					ndAssert(index < m_vertexCount);
 					if (!mask[index])
 					{
 						mask[index] = 1;
 						vertexArray[index] = vertexArray[index] * resize;
+					}
+					ndInt32 normalIndex = ndInt32(m_indices[vCount + 2 + i] & (~D_CONCAVE_EDGE_MASK));
+					ndAssert(normalIndex < m_vertexCount);
+					if (!mask[normalIndex])
+					{
+						mask[normalIndex] = 1;
+						const ndVector normal(vertexArray[normalIndex]);
+						const ndVector dir((resize * normal).Normalize());
+						vertexArray[normalIndex] = dir;
 					}
 				}
 			}
