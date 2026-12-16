@@ -83,6 +83,14 @@ void ndUsdImportExport::WriteMetaData()
 	fprintf(m_file, "   upAxis = \"Y\"\n");
 	fprintf(m_file, "   kilogramsPerUnit = 1.0\n");
 	fprintf(m_file, ")\n");
+
+	//fprintf(m_file, "\n");
+	// write the physics node
+	fprintf(m_file, "def PhysicsScene \"PhysicsScene\"\n");
+	fprintf(m_file, "{\n");
+	fprintf(m_file, "}\n");
+	fprintf(m_file, "\n");
+	//return;
 }
 
 void ndUsdImportExport::WriteHierarchy(const ndMesh* const rootNode, const ndString& indent)
@@ -96,6 +104,11 @@ void ndUsdImportExport::WriteHierarchy(const ndMesh* const rootNode, const ndStr
 		WriteHierarchy(child, indentLevel);
 	}
 	EndMeshNode(rootNode, indent);
+
+	if (rootNode->GetJoint())
+	{
+		WriteJointProperties(rootNode, indent);
+	}
 }
 
 void ndUsdImportExport::BuildCollingPairs()
@@ -184,8 +197,14 @@ void ndUsdImportExport::BuildCollingPairs()
 
 const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
 {
-	switch (node->GetGeometryPrimitiveType())
+	ndMesh::ndGeometryPrimitiveType type = node->GetGeometryPrimitiveType();
+	switch (type)
 	{
+		case ndMesh::m_none:
+		{
+			return "Xform";
+		}
+
 		case ndMesh::m_sphere:
 		{
 			return "Sphere";
@@ -222,23 +241,20 @@ void ndUsdImportExport::BeginMeshNode(const ndMesh* const node, const ndString& 
 	{
 		return;
 	}
-	if (!node->GetParent())
-	{
-		fprintf(m_file, "%sdef Xform \"%s\"\n", indent.GetStr(), node->GetName().GetStr());
-		fprintf(m_file, "%s{\n", indent.GetStr());
-
-		// write the physics node
-		fprintf(m_file, "%s   %s\n", indent.GetStr(), "def PhysicsScene \"PhysicsScene\"");
-		fprintf(m_file, "%s   {\n", indent.GetStr());
-		fprintf(m_file, "%s   }\n", indent.GetStr());
-		return;
-	}
 
 	fprintf(m_file, "%sdef %s \"%s\"\n", indent.GetStr(), GetNodeType(node), node->GetName().GetStr());
 	WriteNodeMeta(node, indent);
 	fprintf(m_file, "%s{\n", indent.GetStr());
-	switch (node->GetGeometryPrimitiveType())
+
+	ndMesh::ndGeometryPrimitiveType type = node->GetGeometryPrimitiveType();
+	switch (type)
 	{
+		case ndMesh::m_none:
+		{
+			WriteXformProperties(node, indent + "   ");
+			break;
+		}
+
 		case ndMesh::m_sphere:
 		{
 			WriteSphereProperties(node, indent + "   ");
@@ -398,6 +414,15 @@ void ndUsdImportExport::WriteCollisionProperty(const ndMesh* const node, const n
 	}
 }
 
+void ndUsdImportExport::WriteXformProperties(const ndMesh* const node, const ndString& indent)
+{
+	WriteMassProperty(node, indent);
+	//WriteMaterialProperty(node, indent);
+	//WriteTransformProperty(node, indent);
+	WriteCollisionProperty(node, indent);
+	//fprintf(m_file, "%sdouble size = 1\n", indent.GetStr());
+}
+
 void ndUsdImportExport::WriteCubeProperties(const ndMesh* const node, const ndString& indent)
 {
 	WriteMassProperty(node, indent);
@@ -511,4 +536,68 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	WritePointList("point3f", "points", pointsArray, 3);
 	WritePointList("normal3f", "normals", nomalsArray, 3);
 	WritePointList("texCoord2f", "primvars:st", nomalsArray, 2);
+}
+
+void ndUsdImportExport::WriteJointProperties(const ndMesh* const node, const ndString& indent)
+{
+	if (node->GetJoint()->IsType(ndMeshJointHinge::StaticClassName()))
+	{
+		WriteJointPropertiesHinge(node, indent);
+	}
+	else if (node->GetJoint()->IsType(ndMeshJointFix6dof::StaticClassName()))
+	{
+		WriteJointPropertiesFix6dof(node, indent);
+	}
+	else
+	{
+		ndAssert(0);
+	}
+}
+
+void ndUsdImportExport::WriteJointTrasnform(const ndMesh* const node, const ndString& indent)
+{
+	const ndMeshJoint* const joint = *node->GetJoint();
+
+	const ndString tag("/");
+	ndString relPath0 ("");
+	for (const ndMesh* parent = node->GetParent(); parent; parent = parent->GetParent())
+	{
+		relPath0 = tag + parent->GetName().GetStr() + relPath0;
+	}
+	ndString relPath1(relPath0 + tag + node->GetName().GetStr());
+
+	fprintf(m_file, "%s   rel physics:body0 = <%s>\n", indent.GetStr(), relPath0.GetStr());
+	fprintf(m_file, "%s   rel physics:body1 = <%s>\n", indent.GetStr(), relPath1.GetStr());
+
+	const ndMatrix matrix0(joint->m_localFrame1);
+	ndQuaternion rot0(matrix0);
+	fprintf(m_file, "%s   point3f physics:localPos0 = (%g, %g, %g)\n", indent.GetStr(), matrix0.m_posit.m_x, matrix0.m_posit.m_y, matrix0.m_posit.m_z);
+	fprintf(m_file, "%s   quatf physics:localRot0 = (%g, %g, %g, %g)\n", indent.GetStr(), rot0.m_w, rot0.m_x, rot0.m_y, rot0.m_z);
+
+	const ndMatrix matrix1(joint->m_localFrame0);
+	ndQuaternion rot1(matrix1);
+	fprintf(m_file, "%s   point3f physics:localPos1 = (%g, %g, %g)\n", indent.GetStr(), matrix1.m_posit.m_x, matrix1.m_posit.m_y, matrix1.m_posit.m_z);
+	fprintf(m_file, "%s   quatf physics:localRot1 = (%g, %g, %g, %g)\n", indent.GetStr(), rot1.m_w, rot1.m_x, rot1.m_y, rot1.m_z);
+}
+
+void ndUsdImportExport::WriteJointPropertiesFix6dof(const ndMesh* const node, const ndString& indent)
+{
+	fprintf(m_file, "%sdef PhysicsFixedJoint \"PhysicsFixedJoint\"\n", indent.GetStr());
+	fprintf(m_file, "%s{\n", indent.GetStr());
+
+	WriteJointTrasnform(node, indent);
+	
+	fprintf(m_file, "%s}\n", indent.GetStr());
+}
+
+void ndUsdImportExport::WriteJointPropertiesHinge(const ndMesh* const node, const ndString& indent)
+{
+	//def PhysicsRevoluteJoint "PhysicsRevoluteJoint"
+	fprintf(m_file, "%sdef PhysicsRevoluteJoint \"PhysicsRevoluteJoint\"\n", indent.GetStr());
+
+	fprintf(m_file, "%s{\n", indent.GetStr());
+	WriteJointTrasnform(node, indent);
+	fprintf(m_file, "%s   uniform token physics:axis = \"X\"\n", indent.GetStr());
+
+	fprintf(m_file, "%s}\n", indent.GetStr());
 }

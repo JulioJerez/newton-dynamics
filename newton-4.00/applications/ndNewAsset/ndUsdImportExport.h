@@ -49,9 +49,15 @@ class ndUsdImportExport : public ndRenderMeshLoader
 	void WriteCollisionProperty(const ndMesh* const node, const ndString& indent);
 	void WriteTransformProperty(const ndMesh* const node, const ndString& indent);
 
+	void WriteXformProperties(const ndMesh* const node, const ndString& indent);
 	void WriteMeshProperties(const ndMesh* const node, const ndString& indent);
 	void WriteCubeProperties(const ndMesh* const node, const ndString& indent);
 	void WriteSphereProperties(const ndMesh* const node, const ndString& indent);
+
+	void WriteJointTrasnform(const ndMesh* const node, const ndString& indent);
+	void WriteJointProperties(const ndMesh* const node, const ndString& indent);
+	void WriteJointPropertiesHinge(const ndMesh* const node, const ndString& indent);
+	void WriteJointPropertiesFix6dof(const ndMesh* const node, const ndString& indent);
 
 	void BuildCollingPairs();
 	const char* GetNodeType(const ndMesh* const node) const;

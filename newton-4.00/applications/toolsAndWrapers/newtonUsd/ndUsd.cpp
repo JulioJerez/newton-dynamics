@@ -36,10 +36,12 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 
 		BuildComplementCollidingPairs();
 		stage.Traverse(this, ProcessCloseLoops);
+		stage.Traverse(this, ProcessJointCollision);
 
 		SaveCollidingPairs();
 
 		ApplyMassDistribution();
+		AcyclicGraphFixup();
 	}
 
 	class CollidinPairKey
@@ -89,6 +91,7 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 	};
 
 	void ApplyTransforms();
+	void AcyclicGraphFixup();
 	void SaveCollidingPairs();
 	void ReadConfigParameters();
 	void ApplyMassDistribution();
@@ -98,10 +101,12 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 	bool ProcessJoints(const UsdPrim& prim);
 	bool ProcessHierarchy(const UsdPrim& prim);
 	bool ProcessCloseLoops(const UsdPrim& prim);
+	bool ProcessJointCollision(const UsdPrim& prim);
 
 	static bool ProcessJoints(void* context, const UsdPrim& prim);
 	static bool ProcessHierarchy(void* context, const UsdPrim& prim);
 	static bool ProcessCloseLoops(void* context, const UsdPrim& prim);
+	static bool ProcessJointCollision(void* context, const UsdPrim& prim);
 
 	ndFloat32 GetFloat(const PrimSpec* const spec, PropNameId id) const;
 	ndMatrix GetMatrix(const PrimSpec* const spec, PropNameId id) const;
@@ -374,6 +379,12 @@ bool ParcelContext::ProcessCloseLoops(void* context, const UsdPrim& prim)
 	return filter.ProcessCloseLoops(prim);
 }
 
+bool ParcelContext::ProcessJointCollision(void* context, const UsdPrim& prim)
+{
+	ParcelContext& filter = *reinterpret_cast<ParcelContext*>(context);
+	return filter.ProcessJointCollision(prim);
+}
+
 ndFloat32 ParcelContext::GetFloat(const PrimSpec* const spec, PropNameId id) const
 {
 	const float* const q = spec->property_value(id)->as_float();
@@ -528,8 +539,8 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		bool m_hasCollission = false;
 		bool m_hasExplicitMass = false;
 
-		const PrimMetadata& metaData = spec->meta();
 		ndMeshBodyDynamic* dynamicBody = nullptr;
+		const PrimMetadata& metaData = spec->meta();
 		if (metaData.has_ext())
 		{
 			const PrimMetadataCold* const data = metaData.ext();
@@ -1434,7 +1445,6 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	bool hasHigh[6] = { false, false, false, false, false, false };
 	ndFloat32 limitLow[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 	ndFloat32 limitHigh[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-	bool collisionEnabled = false;
 
 	auto AxisIndex = [](const ndString& axisName) -> ndInt32
 	{
@@ -1490,10 +1500,10 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 				lockMask = kAllDofs & ~freeBit;
 			}
 		}
-		else if (proName == "physics:collisionenabled")
-		{
-			collisionEnabled = *spec->property_value(slot.name_id)->as_bool();
-		}
+		//else if (proName == "physics:collisionenabled")
+		//{
+		//	collisionEnabled = *spec->property_value(slot.name_id)->as_bool();
+		//}
 		else if (proName.Find("limit:") == 0)
 		{
 			// Format: "limit:<axis>:physics:low" or "limit:<axis>:physics:high"
@@ -1740,6 +1750,73 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	return true;
 }
 
+bool ParcelContext::ProcessJointCollision(const UsdPrim& prim)
+{
+	const PrimSpec* const spec = prim.GetPrimSpec();
+	ndAssert(spec);
+
+	ndString nameType(spec->type_name().c_str());
+	nameType.ToLower();
+
+	if (nameType.Find("joint") < 0)
+	{
+		return true;
+	}
+
+	// 2. Resolve body0 and body1 relationships
+	const ndMesh* node0 = nullptr;
+	const ndMesh* node1 = nullptr;
+	if (spec->has_relationship_data())
+	{
+		const std::vector<Path>* const body0Targets = spec->relationship("physics:body0");
+		if (body0Targets && !body0Targets->empty())
+		{
+			const UsdPrim body0Prim = m_stage->GetPrimAtPath((*body0Targets)[0]);
+			const ParcelContext::ndNode* const n0 = body0Prim.GetPrimSpec() ? Find(body0Prim.GetPrimSpec()) : nullptr;
+			node0 = n0 ? *n0->GetInfo() : nullptr;
+		}
+
+		const std::vector<Path>* const body1Targets = spec->relationship("physics:body1");
+		if (body1Targets && !body1Targets->empty())
+		{
+			const UsdPrim body1Prim = m_stage->GetPrimAtPath((*body1Targets)[0]);
+			const ParcelContext::ndNode* const n1 = body1Prim.GetPrimSpec() ? Find(body1Prim.GetPrimSpec()) : nullptr;
+			node1 = n1 ? *n1->GetInfo() : nullptr;
+		}
+	}
+	ndAssert(node0);
+	ndAssert(node1);
+
+	// Need at least one valid dynamic child node to attach the joint
+	if (!node1 && !node0)
+	{
+		return true;
+	}
+
+	bool collisionEnabled = false;
+	const PropIndex& propertyIndex = spec->properties();
+	const PropNameTable& propertyNames = GetPropNameTable();
+	const std::vector<PropSlot>& slots = propertyIndex.slots();
+	for (size_t i = 0; i < slots.size(); ++i)
+	{
+		const PropSlot& slot = slots[i];
+		ndString proName(std::string(propertyNames.get(slot.name_id)).c_str());
+		proName.ToLower();
+		if (proName == "physics:collisionenabled")
+		{
+			collisionEnabled = *spec->property_value(slot.name_id)->as_bool();
+		}
+	}
+
+	// Disable collisions between the two joined bodies unless collisionEnabled == true
+	if (!collisionEnabled && node0 && node1)
+	{
+		CollidinPairKey pairKey(node0, node1);
+		m_collisionPairsFilter.Remove(pairKey);
+	}
+	return true;
+}
+
 void ParcelContext::CollapseCollisionOnlyNodes()
 {
 	if (!m_mesh)
@@ -1927,4 +2004,53 @@ void ParcelContext::ApplyMassDistribution()
 		}
 	};
 	m_mesh->NodeIterator(ProccessMassProperties);
+}
+
+void ParcelContext::AcyclicGraphFixup()
+{
+	ndCloseLoopConstraints* const loopsJoints = m_mesh->GetLoopJoints();
+	ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* nextNode;
+	for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* loopNode = loopsJoints->m_loopJoints.GetFirst(); loopNode; loopNode = nextNode)
+	{
+		nextNode = loopNode->GetNext();
+		// find every node reference by a joint that does no ha a rigig body
+		ndMeshLoopJoint* const loop = *loopNode->GetInfo();
+		ndMesh* const childNode = *loop->m_childNode;
+		if (!childNode->GetRigidBody())
+		{
+			ndMeshBodyDynamic* const dynamicBody = new ndMeshBodyDynamic(childNode);
+			ndSharedPtr<ndMeshBody> rigidBody(dynamicBody);
+			childNode->SetRigidBody(rigidBody);
+
+			// add a null collision as place holder
+			ndMeshCollisionShapeNull* const shapePtr = new ndMeshCollisionShapeNull();
+			ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
+			dynamicBody->m_shapeInstance.m_shape = shape;
+		}
+		ndMesh* const parentNode = *loop->m_parentNode;
+		if (!parentNode->GetRigidBody())
+		{
+			ndMeshBodyDynamic* const dynamicBody = new ndMeshBodyDynamic(parentNode);
+			ndSharedPtr<ndMeshBody> rigidBody(dynamicBody);
+			parentNode->SetRigidBody(rigidBody);
+
+			// add a null collision as place holder
+			ndMeshCollisionShapeNull* const shapePtr = new ndMeshCollisionShapeNull();
+			ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
+			dynamicBody->m_shapeInstance.m_shape = shape;
+		}
+
+		// see if this is a structural joint
+		if (childNode->GetParent() == parentNode)
+		{
+			childNode->SetJoint(loop->m_joint);
+			loopsJoints->m_loopJoints.Remove(loopNode);
+		}
+		else if (parentNode->GetParent() == childNode)
+		{
+			ndSwap(loop->m_joint->m_localFrame0, loop->m_joint->m_localFrame1);
+			parentNode->SetJoint(loop->m_joint);
+			loopsJoints->m_loopJoints.Remove(loopNode);
+		}
+	}
 }
