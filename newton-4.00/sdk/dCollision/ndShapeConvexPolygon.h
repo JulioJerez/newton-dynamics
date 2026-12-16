@@ -77,7 +77,8 @@ class ndShapeConvexPolygon: public ndShapeConvex
 	virtual ndFloat32 RayCast(ndRayCastNotify& callback, const ndVector& localP0, const ndVector& localP1, ndFloat32 maxT, const ndBody* const body, ndContactPoint& contactOut, ndShapeInstance* const owner) const override;
 
 	ndVector m_normal;
-	ndFixSizeArray<ndVector, D_CONVEX_POLYGON_MAX_VERTEX_COUNT> m_localPoly;
+	//ndFixSizeArray<ndVector, D_CONVEX_POLYGON_MAX_VERTEX_COUNT> m_localPoly;
+	ndFixSizeArray<ndVector, 4 * D_CONVEX_POLYGON_MAX_VERTEX_COUNT> m_localPoly;
 	ndFixSizeArray<ndInt32, 4 * D_CONVEX_POLYGON_MAX_VERTEX_COUNT> m_convexCapFace;
 	ndFixSizeArray<ndInt32, 8 * D_CONVEX_POLYGON_MAX_VERTEX_COUNT> m_convexCapFaceIndex;
 	ndFixSizeArray<ndEdge, 64> m_adjancentEdge;
