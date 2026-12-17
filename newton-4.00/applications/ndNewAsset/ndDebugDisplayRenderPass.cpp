@@ -608,26 +608,62 @@ void ndDebugDisplayRenderPass::RenderCloseLoopJoints()
 
 		// draw Gizmo
 		m_owner->ClearZBuffer();
-		for (ndList<ndDebugMesh>::ndNode* ptr = m_debugMesh.GetFirst(); ptr; ptr = ptr->GetNext())
+		//for (ndList<ndDebugMesh>::ndNode* ptr = m_debugMesh.GetFirst(); ptr; ptr = ptr->GetNext())
+		//{
+		//	const ndDebugMesh& debugMesh = ptr->GetInfo();
+		//	const ndRenderPrimitive* const primitive = *debugMesh.m_zBufferShape;
+		//	if (primitive && primitive->m_segments.GetCount())
+		//	{
+		//		if (currentLoopJointSelection->m_childNode->GetName() == debugMesh.m_parent->m_name)
+		//				{
+		//			const ndSharedPtr<ndMeshBody> body (currentLoopJointSelection->m_childNode->GetRigidBody());
+		//			const ndMatrix frame(currentLoopJointSelection->m_joint->m_localFrame0 * debugMesh.m_parent->m_globalMatrix);
+		//			DrawFrame(frame);
+		//				}
+		//		else if (currentLoopJointSelection->m_parentNode->GetName() == debugMesh.m_parent->m_name)
+		//				{
+		//			const ndSharedPtr<ndMeshBody> body(currentLoopJointSelection->m_parentNode->GetRigidBody());
+		//			const ndMatrix frame(currentLoopJointSelection->m_joint->m_localFrame1 * debugMesh.m_parent->m_globalMatrix);
+		//			DrawFrame(frame);
+		//		}
+		//	}
+		//}
+
+		const ndMeshJoint* const meshJoint = *currentLoopJointSelection->m_joint;
+
+		ndBodyDynamic body0;
+		ndBodyDynamic body1;
+		body0.SetMatrix(currentLoopJointSelection->m_childNode->CalculateGlobalMatrix());
+		body1.SetMatrix(currentLoopJointSelection->m_parentNode->CalculateGlobalMatrix());
+		body0.SetMassMatrix(ndVector(1.0f));
+		body1.SetMassMatrix(ndVector(1.0f));
+		ndSharedPtr<ndJointBilateralConstraint> joint(meshJoint->CreateObject(&body0, &body1));
+
+		class DebugJoint : public ndConstraintDebugCallback
 		{
-			const ndDebugMesh& debugMesh = ptr->GetInfo();
-			const ndRenderPrimitive* const primitive = *debugMesh.m_zBufferShape;
-			if (primitive && primitive->m_segments.GetCount())
+			public:
+			DebugJoint(ndDebugDisplayRenderPass* const self)
+				:ndConstraintDebugCallback()
+				,m_self(self)
 			{
-				if (currentLoopJointSelection->m_childNode->GetName() == debugMesh.m_parent->m_name)
-				{
-					const ndSharedPtr<ndMeshBody> body (currentLoopJointSelection->m_childNode->GetRigidBody());
-					const ndMatrix frame(currentLoopJointSelection->m_joint->m_localFrame0 * debugMesh.m_parent->m_globalMatrix);
-					DrawFrame(frame);
-				}
-				else if (currentLoopJointSelection->m_parentNode->GetName() == debugMesh.m_parent->m_name)
-				{
-					const ndSharedPtr<ndMeshBody> body(currentLoopJointSelection->m_parentNode->GetRigidBody());
-					const ndMatrix frame(currentLoopJointSelection->m_joint->m_localFrame1 * debugMesh.m_parent->m_globalMatrix);
-					DrawFrame(frame);
-				}
+				SetScale(m_self->m_manager->m_gizmoScale);
 			}
-		}
+
+			void DrawPoint(const ndVector&, const ndVector&, ndFloat32) override
+			{
+				ndAssert(0);
+			}
+
+			virtual void DrawLine(const ndVector& p0, const ndVector& p1, const ndVector& color, ndFloat32) override
+			{
+				m_self->DrawLine(p0, p1, color);
+			}
+
+			ndDebugDisplayRenderPass* m_self;
+		};
+
+		DebugJoint debugCallback(this);
+		joint->DebugJoint(debugCallback);
 	}
 }
 

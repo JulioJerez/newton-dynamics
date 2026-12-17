@@ -135,12 +135,18 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // Capsule
 // Cylinder
 
+// PhysicsScene
 // PhysicsMassAPI
+// PhysicsFixedJoint
+// PhysicsRevoluteJoint
+// PhysicsPrismaticJoint
 // PhysicsRigidBodyAPI
 // PhysicsCollisionAPI
+// PhysicsCollisionGroup
+// PhysicsMeshCollisionAPI
 // PhysicsFilteredPairsAPI
 
-// node not handle at thsi time
+// node not handle at this time
 // 
 // Plane
 // Scope
@@ -218,20 +224,14 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 // BlendShape | concrete | done | |
 // SkelBindingAPI | API(single) | done | |
 
-// PhysicsScene | concrete | done | |
-// PhysicsCollisionGroup | concrete | done | |
 // PhysicsJoint | concrete | done | Generic D6 joint(all DOFs free) |
-// PhysicsRevoluteJoint | concrete | done | |
-// PhysicsPrismaticJoint | concrete | done | |
 // PhysicsSphericalJoint | concrete | done | |
 // PhysicsDistanceJoint | concrete | done | |
-// PhysicsFixedJoint | concrete | done | |
 // PhysicsMaterialAPI | API(single) | done | |
-// PhysicsMeshCollisionAPI | API(single) | done | |
+
 // PhysicsArticulationRootAPI | API(single) | done | Marker schema, struct + enum registered |
 // PhysicsDriveAPI | API(multi) | done | |
 // PhysicsLimitAPI | API(multi) | done | |
-
 
 // Preliminary_PhysicsGravitationalForce | concrete | done | |
 // Preliminary_InfiniteColliderPlane | concrete | done | |
@@ -1500,10 +1500,6 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 				lockMask = kAllDofs & ~freeBit;
 			}
 		}
-		//else if (proName == "physics:collisionenabled")
-		//{
-		//	collisionEnabled = *spec->property_value(slot.name_id)->as_bool();
-		//}
 		else if (proName.Find("limit:") == 0)
 		{
 			// Format: "limit:<axis>:physics:low" or "limit:<axis>:physics:high"
@@ -1561,13 +1557,6 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 		}
 	}
 
-	//// Disable collisions between the two joined bodies unless collisionEnabled == true
-	//if (!collisionEnabled && node0 && node1)
-	//{
-	//	CollidinPairKey pairKey(node0, node1);
-	//	m_collisionPairsFilter.Remove(pairKey);
-	//}
-
 	// 4. Build local frames and align Newton's X-pin/slider axis to USD's free axis
 	ndMatrix frame0(ndCalculateMatrix(localRot0, localPos0));
 	ndMatrix frame1(ndCalculateMatrix(localRot1, localPos1));
@@ -1604,6 +1593,7 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 		const ndInt32 rotIdx = (freeMask & kRotY) ? 4 : ((freeMask & kRotZ) ? 5 : 3);
 		if (hasLow[rotIdx] && hasHigh[rotIdx] && (limitLow[rotIdx] <= limitHigh[rotIdx]))
 		{
+			joint->m_axis.m_limitState = true;
 			joint->m_axis.m_minLimit = limitLow[rotIdx];
 			joint->m_axis.m_maxLimit = limitHigh[rotIdx];
 		}

@@ -39,7 +39,11 @@ class ndUsdImportExport : public ndRenderMeshLoader
 	// export functions
 	void WriteComment();
 	void WriteMetaData();
-	void WriteNodeMeta(const ndMesh* const node, const ndString& indent);
+	void WriteCollisionMeta(const ndMesh* const node, const ndString& indent);
+	void WriteRigidBodyMeta(const ndMesh* const node, const ndString& indent);
+	void WriteCollsionChildNode(const ndMesh* const node, const ndString& indent);
+	void WriteRigidBodyProperties(const ndMesh* const node, const ndString& indent);
+
 	void WriteHierarchy(const ndMesh* const rootNode, const ndString& indent);
 	void BeginMeshNode(const ndMesh* const node, const ndString& indent);
 	void EndMeshNode(const ndMesh* const node, const ndString& indent);
@@ -47,23 +51,27 @@ class ndUsdImportExport : public ndRenderMeshLoader
 	void WriteMassProperty(const ndMesh* const node, const ndString& indent);
 	void WriteMaterialProperty(const ndMesh* const node, const ndString& indent);
 	void WriteCollisionProperty(const ndMesh* const node, const ndString& indent);
-	void WriteTransformProperty(const ndMesh* const node, const ndString& indent);
+	void WriteGeomtryTransformProperty(const ndMesh* const node, const ndString& indent);
 
 	void WriteXformProperties(const ndMesh* const node, const ndString& indent);
 	void WriteMeshProperties(const ndMesh* const node, const ndString& indent);
 	void WriteCubeProperties(const ndMesh* const node, const ndString& indent);
 	void WriteSphereProperties(const ndMesh* const node, const ndString& indent);
-
-	void WriteJointTrasnform(const ndMesh* const node, const ndString& indent);
-	void WriteJointProperties(const ndMesh* const node, const ndString& indent);
-	void WriteJointPropertiesHinge(const ndMesh* const node, const ndString& indent);
-	void WriteJointPropertiesFix6dof(const ndMesh* const node, const ndString& indent);
+	
+	void WriteLoopJointProperties(const ndString& indent);
+	void WriteJointProperties(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointPropertiesHinge(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointPropertiesSlider(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointPropertiesFix6dof(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointTrasnform(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
 
 	void BuildCollingPairs();
+	ndString GetJointUniqueName(const ndMeshJoint* const joint);
 	const char* GetNodeType(const ndMesh* const node) const;
 
 	FILE* m_file;
 	ndTree<PairBucket, const ndMesh*> m_pair;
+	ndTree<ndInt32, ndString> m_nameFilter;
 };
 
 #endif

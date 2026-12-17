@@ -64,7 +64,6 @@ class ndMeshLoopJoint : public ndClassAlloc
 	D_NEWTON_API void UpdateName();
 	D_NEWTON_API bool operator==(const ndMeshLoopJoint& other) const;
 
-	//D_NEWTON_API virtual ndJointBilateralConstraint* CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const;
 	D_NEWTON_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const;
 	D_NEWTON_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent);
 
