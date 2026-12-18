@@ -876,6 +876,7 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 				break;
 
 			case m_none:
+			case m_convexHull:
 			case m_polygonalMesh:
 				//do nothing
 				break;

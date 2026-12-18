@@ -220,6 +220,7 @@ const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
 			return "Cube";
 		}
 
+		case ndMesh::m_convexHull:
 		case ndMesh::m_polygonalMesh:
 		{
 			return "Mesh";
@@ -267,6 +268,7 @@ void ndUsdImportExport::WriteCollsionChildNode(const ndMesh* const node, const n
 			break;
 		}
 	
+		case ndMesh::m_convexHull:
 		case ndMesh::m_polygonalMesh:
 		{
 			WriteMeshProperties(node, indent + "   ");
@@ -359,6 +361,10 @@ void ndUsdImportExport::WriteMassProperty(const ndMesh* const node, const ndStri
 		{
 			fprintf(m_file, "%sfloat physics:mass = %g\n", indent.GetStr(), ndFloat32 (1.0f) / body->m_invMass.m_w);
 		}
+		else
+		{
+			fprintf(m_file, "%sbool physics:kinematicEnabled = true\n", indent.GetStr());
+		}
 	}
 }
 
@@ -396,6 +402,7 @@ void ndUsdImportExport::WriteGeomtryTransformProperty(const ndMesh* const node, 
 			break;
 		}
 
+		case ndMesh::m_convexHull:
 		case ndMesh::m_polygonalMesh:
 		{
 			scale.m_x = ndFloat32(1.0f);
@@ -501,6 +508,10 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	WriteGeomtryTransformProperty(node, indent);
 	WriteCollisionProperty(node, indent);
 	fprintf(m_file, "%suniform token subdivisionScheme = \"none\"\n", indent.GetStr());
+	if (node->GetGeometryPrimitiveType() == ndMesh::m_convexHull)
+	{
+		fprintf(m_file, "%suniform token physics:approximation = \"convexHull\"\n", indent.GetStr());
+	}
 
 	ndSharedPtr<ndMeshEffect> mesh(node->GetGeometry());
 
@@ -588,7 +599,9 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	WriteIndexList("faceVertexIndices", vertexIndex);
 	WritePointList("point3f", "points", pointsArray, 3);
 	WritePointList("normal3f", "normals", nomalsArray, 3);
+	//fprintf(m_file, "%s   (interpolation = \"faceVarying\")\n", indent.GetStr());
 	WritePointList("texCoord2f", "primvars:st", nomalsArray, 2);
+	//fprintf(m_file, "%s   (interpolation = \"faceVarying\")\n", indent.GetStr());
 }
 
 void ndUsdImportExport::WriteJointTrasnform(

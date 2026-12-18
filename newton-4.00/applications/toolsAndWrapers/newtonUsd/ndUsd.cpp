@@ -475,27 +475,6 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 	nameType.ToLower();
 
 	// skip un iteresting nodes
-	//TypeNameId id_Xform;
-	//TypeNameId id_Scope;
-	//TypeNameId id_Mesh;
-	//TypeNameId id_Points;
-	//TypeNameId id_BasisCurves;
-	//TypeNameId id_NurbsCurves;
-	//TypeNameId id_Sphere;
-	//TypeNameId id_Cube;
-	//TypeNameId id_Cylinder;
-	//TypeNameId id_Cone;
-	//TypeNameId id_Capsule;
-	//TypeNameId id_Camera;
-	//TypeNameId id_Material;
-	//TypeNameId id_Shader;
-	//TypeNameId id_SkelRoot;
-	//TypeNameId id_Skeleton;
-	//TypeNameId id_SkelAnimation;
-	//TypeNameId id_BlendShape;
-	//TypeNameId id_PointInstancer;
-	//TypeNameId id_GeomSubset;
-
 	const char* const keyword = nameType.GetStr();
 	bool test = !strcmp(keyword, "") ? true : false;
 	test = test || !strcmp(keyword, "xform") ? true : false;
@@ -651,6 +630,16 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				{
 					ndAssert(dynamicBody);
 					dynamicBody->m_invMass.m_w = ndFloat32(1.0f) / mass;
+					m_explictMass.Insert(0.0f, *node->GetInfo());
+				}
+			}
+			else if (proName == "physics:kinematicenabled")
+			{
+				const bool* const state = spec->property_value(slot.name_id)->as_bool();
+				if (state && *state)
+				{
+					ndAssert(dynamicBody);
+					dynamicBody->m_invMass.m_w = ndFloat32 (0.0f);
 					m_explictMass.Insert(0.0f, *node->GetInfo());
 				}
 			}
@@ -1599,6 +1588,26 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 		}
 		meshJoint = ndSharedPtr<ndMeshJoint>(joint);
 	}
+	else if (explicitJoint == ndJointSlider::StaticClassName())
+	{
+		const ndMatrix align(AlignXToAxis(freeMask));
+		frame0 = align * frame0;
+		frame1 = align * frame1;
+
+		ndMeshJointSlider* const joint = new ndMeshJointSlider(node0);
+		joint->m_localFrame0 = frame0;
+		joint->m_localFrame1 = frame1;
+
+		//const ndInt32 rotIdx = (freeMask & kRotY) ? 4 : ((freeMask & kRotZ) ? 5 : 3);
+		const ndInt32 transIdx = (freeMask & kTransY) ? 1 : ((freeMask & kTransZ) ? 2 : 0);
+		if (hasLow[transIdx] && hasHigh[transIdx] && (limitLow[transIdx] <= limitHigh[transIdx]))
+		{
+			joint->m_axis.m_limitState = true;
+			joint->m_axis.m_minLimit = limitLow[transIdx];
+			joint->m_axis.m_maxLimit = limitHigh[transIdx];
+		}
+		meshJoint = ndSharedPtr<ndMeshJoint>(joint);
+	}
 	else if (explicitJoint == ndJointFix6dof::StaticClassName())
 	{
 		const ndMatrix align(AlignXToAxis(freeMask));
@@ -1863,6 +1872,10 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 				// apply the conversion here, for now just remove the child
 				ndSharedPtr<ndMesh> child(meshNode->GetSharedPtr());
 				ndSharedPtr<ndMesh> parent(child->GetParent()->GetSharedPtr());
+				if (!parent)
+				{
+					parent = m_mesh;
+				}
 
 				// transfer rigid body
 				ndMeshBodyDynamic* const childRigidBody = reinterpret_cast<ndMeshBodyDynamic*>(*child->GetRigidBody());
@@ -1947,7 +1960,10 @@ void ParcelContext::ApplyMassDistribution()
 		if (m_explictMass.Find(node))
 		{
 			ndMeshBodyKinematic* const body = reinterpret_cast<ndMeshBodyKinematic*>(*node->GetRigidBody());
-			SetMassMatrix(ndFloat32(1.0f) / body->m_invMass.m_w, body);
+			if (body->m_invMass.m_w > ndFloat32(0.0f))
+			{
+				SetMassMatrix(ndFloat32(1.0f) / body->m_invMass.m_w, body);
+			}
 		}
 		else if (!m_collisionOnlyNodes.Find(node))
 		{

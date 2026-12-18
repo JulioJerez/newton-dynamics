@@ -159,7 +159,7 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 		mesh->SetBoneTarget(ndVector(target.m_x, target.m_y, target.m_z, ndReal(1.0f)));
 
 		const nd::TiXmlElement* const xmlNodePrimitiveType = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("primitiveType"));
-		const char* const nodePrimitiveType = xmlNodePrimitiveType ? xmlGetNameAttribute(xmlNodePrimitiveType, "primitive") : "polygonalMesh";
+		const char* const nodePrimitiveType = xmlNodePrimitiveType ? xmlGetNameAttribute(xmlNodePrimitiveType, "primitive") : "convexHull";
 		if (!strcmp(nodePrimitiveType, "cube"))
 		{
 			ndMesh::ndPrimitveTypeParameters parameters;
@@ -186,6 +186,17 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
 			mesh->SetGeometryPrimitiveType(ndMesh::m_sphere);
+		}
+		else if (!strcmp(nodePrimitiveType, "convexHull"))
+		{
+			mesh->SetGeometryPrimitiveType(ndMesh::m_convexHull);
+			const nd::TiXmlElement* const xmlGeometry = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("geometry"));
+			if (xmlGeometry)
+			{
+				ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect());
+				geometry->DeserializeFromXml(xmlGeometry);
+				mesh->SetGeometry(geometry);
+			}
 		}
 		else if (!strcmp(nodePrimitiveType, "polygonalMesh"))
 		{
@@ -426,6 +437,7 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius);
 				break;
 			}
+			case ndMesh::m_convexHull:
 			case ndMesh::m_polygonalMesh:
 			{
 				if (entry.m_meshNode->GetGeometry())

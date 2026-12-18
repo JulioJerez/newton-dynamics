@@ -652,20 +652,13 @@ void ndPolygonSoupBuilder::Optimize(ndInt32 faceId, const ndFaceBucket& faceBuck
 			count ++;
 		}
 
-		//ndInt32 stack = 1;
-		//ndInt32 segments[32][2];
 		ndFixSizeArray<ndInt32, 128> segments;
 			
-		//segments[0][0] = 0;
-		//segments[0][1] = count;
 		segments.PushBack(0);
 		segments.PushBack(count);
 	
 		while (segments.GetCount())
 		{
-			//stack --;
-			//ndInt32 faceStart = segments[stack][0];
-			//ndInt32 faceCount = segments[stack][1];
 			ndInt32 faceCount = segments.Pop();
 			ndInt32 faceStart = segments.Pop();
 
@@ -777,15 +770,9 @@ void ndPolygonSoupBuilder::Optimize(ndInt32 faceId, const ndFaceBucket& faceBuck
 				ndAssert (leftCount);
 				ndAssert (leftCount < faceCount);
 
-				//segments[stack][0] = faceStart;
-				//segments[stack][1] = leftCount;
-				//stack ++;
 				segments.PushBack(faceStart);
 				segments.PushBack(leftCount);
 
-				//segments[stack][0] = faceStart + leftCount;
-				//segments[stack][1] = faceCount - leftCount;
-				//stack ++;
 				segments.PushBack(faceStart + leftCount);
 				segments.PushBack(faceCount - leftCount);
 			}
