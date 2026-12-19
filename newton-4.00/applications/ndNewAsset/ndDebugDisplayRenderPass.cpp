@@ -930,7 +930,8 @@ void ndDebugDisplayRenderPass::RenderMeshSelection()
 			//m_owner->ClearZBuffer();
 			RenderCloseLoopJoints();
 		}
-		else if (m_manager->m_subSelection == ndAssetEditor::m_transformModifier)
+		//else if (m_manager->m_subSelection == ndAssetEditor::m_transformModifier)
+		else if (m_manager->m_currentSelection->GetAsCollidingPairs())
 		{
 			//m_owner->ClearZBuffer();
 			RenderCollisionPair();
