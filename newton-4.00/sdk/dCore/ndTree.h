@@ -99,21 +99,6 @@ class ndTree: public ndClassAlloc
 		{
 		}
 
-		ndNode* GetLeft () const
-		{
-			return static_cast<ndNode*>(ndRedBackNode::m_left);
-		}
-
-		ndNode* GetRight () const
-		{
-			return static_cast<ndNode*>(ndRedBackNode::m_right);
-		}
-
-		ndNode* GetParent ()
-		{
-			return static_cast<ndNode*>(ndRedBackNode::m_parent);
-		}
-
 		void SetLeft (ndNode* const node)
 		{
 			ndRedBackNode::m_left = node;
@@ -130,6 +115,21 @@ class ndTree: public ndClassAlloc
 		}
 
 		public:
+		ndNode* GetLeft() const
+		{
+			return static_cast<ndNode*>(ndRedBackNode::m_left);
+		}
+
+		ndNode* GetRight() const
+		{
+			return static_cast<ndNode*>(ndRedBackNode::m_right);
+		}
+
+		ndNode* GetParent() const
+		{
+			return static_cast<ndNode*>(ndRedBackNode::m_parent);
+		}
+
 		const KEY& GetKey() const
 		{
 			return m_key;
