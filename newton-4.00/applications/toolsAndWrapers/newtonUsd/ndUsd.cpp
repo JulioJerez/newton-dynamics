@@ -1106,10 +1106,9 @@ bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 	ndString nameType(spec->type_name().c_str());
 	nameType.ToLower();
 
+	ndSharedPtr<ndMesh> rootMesh(m_mesh);
 	const char* const keyword = nameType.GetStr();
 	bool test = !strcmp(keyword, "physicscollisiongroup") ? true : false;
-
-	ndSharedPtr<ndMesh> rootMesh(m_mesh);
 	if (test)
 	{
 		std::vector<std::string> relationsShipNames(spec->relationship_names());
@@ -1170,9 +1169,32 @@ bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 	}
 	else if (Find(spec))
 	{
-		const ParcelContext::ndNode* const node = Find(spec);
-
+		const ParcelContext::ndNode* node = Find(spec);
 		ndSharedPtr<ndMesh> node1(node->GetInfo());
+		ndString nodeName(node1->GetName());
+		ndInt32 childIndex = nodeName.Find("_child");
+		if (childIndex >= 0)
+		{
+			nodeName.Replace(childIndex, ndInt32 (strlen("_child")), "");
+			auto FixParent = [&](ndMesh* node)
+			{
+				if (node->GetName() == nodeName)
+				{
+					if (!node->GetParent())
+					{
+						node1 = m_mesh;
+					}
+					else
+					{
+						node1 = node->GetSharedPtr();
+						ndAssert(node1);
+					}
+				}
+				return true;
+			};
+			m_mesh->NodeIterator(FixParent);
+		}
+
 		std::vector<std::string> relationsShipNames(spec->relationship_names());
 		for (ndInt32 i = 0; i < relationsShipNames.size(); ++i)
 		{
@@ -1224,6 +1246,10 @@ void ParcelContext::ReadConfigParameters()
 
 void ParcelContext::BuildComplementCollidingPairs()
 {
+	if (!m_mesh)
+	{
+		return;
+	}
 	ndArray<ndMesh*> bodies;
 	auto GetBodies = [&](ndMesh* const node)
 	{
@@ -1232,12 +1258,9 @@ void ParcelContext::BuildComplementCollidingPairs()
 			bodies.PushBack(node);
 		}
 	};
-	if (m_mesh)
-	{
-		m_mesh->NodeIterator(GetBodies);
-	}
+	m_mesh->NodeIterator(GetBodies);
 
-	for (ndInt32 i = 0; i < bodies.GetCount(); ++i)
+	for (ndInt32 i = 0; i < bodies.GetCount() - 1; ++i)
 	{
 		for (ndInt32 j = i + 1; j < bodies.GetCount(); ++j)
 		{
@@ -1289,8 +1312,6 @@ void ParcelContext::ApplyTransforms()
 			for (ndList<ndSharedPtr<ndMeshLoopJoint>>::ndNode* loopNode = loopsJoints->m_loopJoints.GetFirst(); loopNode; loopNode = loopNode->GetNext())
 			{
 				ndMeshLoopJoint* const loop = *loopNode->GetInfo();
-				//const ndMesh* const childNode = *loop->m_childNode;
-				//const ndMesh* const parentNode = *loop->m_parentNode;
 				ndMeshJoint* const joint = *loop->m_joint;
 				joint->m_localFrame0 = joint->m_localFrame0 * rotation;
 				joint->m_localFrame1 = joint->m_localFrame1 * rotation;

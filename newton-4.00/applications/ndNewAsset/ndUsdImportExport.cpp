@@ -33,7 +33,7 @@ bool ndUsdImportExport::Import(const ndString& ndPath)
 	ret = std::system(commandLine);
 	if (ret)
 	{
-		ndTrace(("export failed\n"));
+		ndTrace(("import failed\n"));
 		return false;
 	}
 
@@ -522,45 +522,55 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	ndArray<ndVector> uvsArray;
 
 	const ndMatrix geomMatrix(node->GetGeometryMatrix());
-	const ndInt32 vertexCount = mesh->GetVertexCount();
 	const ndInt32 vertexStride = mesh->GetVertexStrideInByte() / ndInt32(sizeof (ndFloat64));
 	const ndFloat64* const vertexPool = mesh->GetVertexPool();
-	for (ndInt32 j = 0; j < vertexCount; ++j)
-	{
-		ndInt32 i = j * vertexStride;
-		const ndVector p(ndFloat32(vertexPool[i + 0]), ndFloat32(vertexPool[i + 1]), ndFloat32(vertexPool[i + 2]), ndFloat32(0.0f));
-		pointsArray.PushBack(geomMatrix.TransformVector(p));
-	}
 
 	ndInt32 mark = mesh->IncLRU();
 	mesh->BeginFace();
 	ndPolyhedra::Iterator iter(**mesh);
 	
+	ndArray<ndInt32> attributeRemapIndex;
 	const ndMeshEffect::ndAttibuteFormat& attributes = mesh->GetVertexAtributes();
+	for (ndInt32 i = 0; i < attributes.GetCount(); ++i)
+	{
+		attributeRemapIndex.PushBack(-1);
+	}
+
+	ndInt32 indexCount = 0;
 	for (iter.Begin(); iter; iter++)
 	{
 		ndEdge* const edge = &(*iter);
 
 		if ((edge->m_incidentFace > 0) && (edge->m_mark != mark))
 		{
-			ndInt32 indexCount = 0;
+			ndInt32 faceVertexCount = 0;
 			ndEdge* face = edge;
 			do
 			{
-				indexCount++;
 				face->m_mark = mark;
-				vertexIndex.PushBack(face->m_incidentVertex);
+				ndInt32 index = ndInt32(face->m_userData);
+				if (attributeRemapIndex[index] == -1)
+				{
+					attributeRemapIndex[index] = indexCount;
+					indexCount++;
 
-				ndMeshEffect::ndNormal n(attributes.m_normalChannel[ndInt32(face->m_userData)]);
-				nomalsArray.PushBack(geomMatrix.RotateVector(ndVector(ndFloat32(n.m_x), ndFloat32(n.m_y), ndFloat32(n.m_z), ndFloat32(0.0f))));
+					const ndInt32 vIndex = vertexStride * attributes.m_pointChannel[index];
+					const ndVector p(ndFloat32(vertexPool[vIndex + 0]), ndFloat32(vertexPool[vIndex + 1]), ndFloat32(vertexPool[vIndex + 2]), ndFloat32(0.0f));
+					pointsArray.PushBack(geomMatrix.TransformVector(p));
 
-				ndMeshEffect::ndUV uv(attributes.m_uv0Channel[ndInt32(face->m_userData)]);
-				uvsArray.PushBack(ndVector(ndFloat32(uv.m_u), ndFloat32(uv.m_v), ndFloat32(0.0f), ndFloat32(0.0f)));
+					ndMeshEffect::ndNormal n(attributes.m_normalChannel[index]);
+					nomalsArray.PushBack(geomMatrix.RotateVector(ndVector(ndFloat32(n.m_x), ndFloat32(n.m_y), ndFloat32(n.m_z), ndFloat32(0.0f))));
 
+					ndMeshEffect::ndUV uv(attributes.m_uv0Channel[index]);
+					uvsArray.PushBack(ndVector(ndFloat32(uv.m_u), ndFloat32(uv.m_v), ndFloat32(0.0f), ndFloat32(0.0f)));
+				}
+				vertexIndex.PushBack(attributeRemapIndex[index]);
+
+				faceVertexCount++;
 				face = face->m_next;
 			} while (face != edge);
 
-			faceIndexCount.PushBack(indexCount);
+			faceIndexCount.PushBack(faceVertexCount);
 		}
 	}
 
@@ -600,7 +610,7 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	WritePointList("point3f", "points", pointsArray, 3);
 	WritePointList("normal3f", "normals", nomalsArray, 3);
 	//fprintf(m_file, "%s   (interpolation = \"faceVarying\")\n", indent.GetStr());
-	WritePointList("texCoord2f", "primvars:st", nomalsArray, 2);
+	WritePointList("texCoord2f", "primvars:st", uvsArray, 2);
 	//fprintf(m_file, "%s   (interpolation = \"faceVarying\")\n", indent.GetStr());
 }
 
