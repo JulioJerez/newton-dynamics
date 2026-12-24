@@ -265,11 +265,18 @@ const ndRenderMaterials* ndMesh::GetAsRenderMaterials() const
 	return nullptr;
 }
 
-void ndMesh::AddChild(const ndSharedPtr<ndMesh>& child)
+void ndMesh::AddChild(const ndSharedPtr<ndMesh>& child, bool first)
 {
 	ndAssert(!child->m_parent);
 	child->m_parent = this;
-	child->m_selfChildNode = m_children.Append(child);
+	if (first)
+	{
+		child->m_selfChildNode = m_children.Addtop(child);
+	}
+	else
+	{
+		child->m_selfChildNode = m_children.Append(child);
+	}
 }
 
 void ndMesh::RemoveChild(const ndSharedPtr<ndMesh>& child)
@@ -774,6 +781,79 @@ ndMatrix ndMesh::CalculateGlobalMatrix(ndMesh* const parent) const
 	return matrix;
 }
 
+void ndMesh::ApplyGeometryTransform(const ndMatrix& matrix)
+{
+	ndSharedPtr<ndMeshEffect> mesh(GetGeometry());
+	ndMatrix newTransformGeo(GetGeometryMatrix() * matrix);
+
+	ndVector scaleGeo;
+	ndMatrix axisGeo;
+	ndMatrix orthoMatrixGeo;
+	newTransformGeo.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
+
+	if (mesh)
+	{
+		SetGeometryMatrix(orthoMatrixGeo);
+		SetBoneTarget(orthoMatrixGeo.TransformVector(GetBoneTarget()));
+
+		ndMatrix scaleMatrixGeo(ndGetIdentityMatrix());
+		scaleMatrixGeo[0][0] = scaleGeo[0];
+		scaleMatrixGeo[1][1] = scaleGeo[1];
+		scaleMatrixGeo[2][2] = scaleGeo[2];
+		newTransformGeo = axisGeo * scaleMatrixGeo;
+		mesh->ApplyTransform(newTransformGeo);
+	}
+	else
+	{
+		bool isUniform = ndAbs(scaleGeo.m_x - scaleGeo.m_y) < ndFloat32(1.0e-4f);
+		isUniform = isUniform && ndAbs(scaleGeo.m_x - scaleGeo.m_z) < ndFloat32(1.0e-4f);
+		isUniform = isUniform && axisGeo.TestIdentity();
+		if (isUniform)
+		{
+			SetGeometryMatrix(orthoMatrixGeo);
+			SetBoneTarget(orthoMatrixGeo.TransformVector(GetBoneTarget()));
+
+			switch (m_primitiveType)
+			{
+				case m_sphere:
+					m_primitiveParameters.m_sphere.m_radius *= scaleGeo.m_x;
+					break;
+
+				case m_cube:
+					m_primitiveParameters.m_box.m_x *= scaleGeo.m_x;
+					m_primitiveParameters.m_box.m_y *= scaleGeo.m_y;
+					m_primitiveParameters.m_box.m_z *= scaleGeo.m_z;
+					break;
+
+				case m_capsule:
+					m_primitiveParameters.m_capsule.m_radio0 *= scaleGeo.m_x;
+					m_primitiveParameters.m_capsule.m_radio1 *= scaleGeo.m_x;
+					m_primitiveParameters.m_capsule.m_height *= scaleGeo.m_y;
+					break;
+
+				case m_cylinder:
+					m_primitiveParameters.m_cylinder.m_radio0 *= scaleGeo.m_x;
+					m_primitiveParameters.m_cylinder.m_radio1 *= scaleGeo.m_x;
+					m_primitiveParameters.m_cylinder.m_height *= scaleGeo.m_y;
+					break;
+
+				case m_none:
+				case m_convexHull:
+				case m_polygonalMesh:
+					//do nothing
+					break;
+				default:;
+					ndAssert(0);
+			}
+		}
+		else
+		{
+			SetGeometryMatrix(newTransformGeo);
+			SetBoneTarget(newTransformGeo.TransformVector(GetBoneTarget()));
+		}
+	}
+}
+
 void ndMesh::ApplyTransform(const ndMatrix& transform)
 {
 	GetLoopJoints()->ApplySaveGlobalTransform(transform);
@@ -838,51 +918,7 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 		{
 			ndAssert(0);
 		}
-
-		// calculate geometry transform
-		{
-			ndMatrix newTransformGeo(node->GetGeometryMatrix() * parentMatrix);
-
-			ndVector scaleGeo;
-			ndMatrix axisGeo;
-			ndMatrix orthoMatrixGeo;
-			newTransformGeo.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
-			node->SetGeometryMatrix(orthoMatrixGeo);
-
-			ndMatrix scaleMatrixGeo(ndGetIdentityMatrix());
-			scaleMatrixGeo[0][0] = scaleGeo[0];
-			scaleMatrixGeo[1][1] = scaleGeo[1];
-			scaleMatrixGeo[2][2] = scaleGeo[2];
-			newTransformGeo = axisGeo * scaleMatrixGeo;
-
-			node->SetBoneTarget(newTransformGeo.TransformVector(node->GetBoneTarget()));
-			ndSharedPtr<ndMeshEffect> mesh(node->GetGeometry());
-			if (mesh)
-			{
-				mesh->ApplyTransform(newTransformGeo);
-			}
-		}
-
-		switch (node->m_primitiveType)
-		{
-			case m_cube:
-				node->m_primitiveParameters.m_box.m_x *= scale.m_x;
-				node->m_primitiveParameters.m_box.m_y *= scale.m_y;
-				node->m_primitiveParameters.m_box.m_z *= scale.m_z;
-				break;
-
-			case m_sphere:
-				node->m_primitiveParameters.m_sphere.m_radius *= scale.m_x;
-				break;
-
-			case m_none:
-			case m_convexHull:
-			case m_polygonalMesh:
-				//do nothing
-				break;
-			default:;
-				ndAssert(0);
-		}
+		node->ApplyGeometryTransform(parentMatrix);
 
 		ndMesh::ndCurve& positCurve = node->GetPositCurve();
 		ndMesh::ndCurve& rotationCurve = node->GetRotationCurve();
@@ -925,9 +961,12 @@ void ndMesh::ApplyTransform(const ndMatrix& transform)
 		for (ndList<ndSharedPtr<ndMesh>>::ndNode* childNode = node->GetChildren().GetFirst(); childNode; childNode = childNode->GetNext())
 		{
 			ndMesh* const child = *childNode->GetInfo();
-			stack.PushBack(child);
-			matrix.PushBack(parentMatrix);
-			basePoseMatrix.PushBack(parentBasePoseMatrix);
+			if (child->GetAsMesh())
+			{
+				stack.PushBack(child);
+				matrix.PushBack(parentMatrix);
+				basePoseMatrix.PushBack(parentBasePoseMatrix);
+			}
 		}
 	}
 

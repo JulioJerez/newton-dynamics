@@ -26,6 +26,19 @@ class ndIk6DofEffector: public ndJointBilateralConstraint
 		m_shortestPath,
 	};
 
+	class ndLimits
+	{
+		public:
+		ndLimits()
+			:m_min(ndReal(-100.0f))
+			,m_max(ndReal(100.0f))
+		{
+		}
+
+		ndReal m_min;
+		ndReal m_max;
+	};
+
 	D_CLASS_REFLECTION(ndIk6DofEffector, ndJointBilateralConstraint)
 
 	D_NEWTON_API ndIk6DofEffector();
@@ -42,10 +55,11 @@ class ndIk6DofEffector: public ndJointBilateralConstraint
 	D_NEWTON_API bool GetAxisZ() const;
 	D_NEWTON_API ndRotationType GetRotationAxis() const;
 
+	D_NEWTON_API const ndLimits* GetLimits() const;
+	D_NEWTON_API void SetLimits(ndLimits* const limits);
+
 	D_NEWTON_API ndMatrix GetOffsetMatrix() const;
 	D_NEWTON_API void SetOffsetMatrix(const ndMatrix& matrix);
-
-	//D_NEWTON_API ndMatrix GetEffectorMatrix() const;
 	
 	D_NEWTON_API void SetLinearSpringDamper(ndFloat32 regularizer, ndFloat32 springConst, ndFloat32 damperConst);
 	D_NEWTON_API void GetLinearSpringDamper(ndFloat32& regularizer, ndFloat32& springConst, ndFloat32& damperConst) const;
@@ -82,6 +96,7 @@ class ndIk6DofEffector: public ndJointBilateralConstraint
 	ndFloat32 m_linearDamper;
 	ndFloat32 m_linearMaxForce;
 	ndFloat32 m_linearRegularizer;
+	ndLimits m_limits[6];
 
 	ndRotationType m_rotationType;
 	union
@@ -94,6 +109,8 @@ class ndIk6DofEffector: public ndJointBilateralConstraint
 			ndUnsigned8 m_axisZ	: 1;
 		};
 	};
+
+	friend class ndMeshJointIk6DofEffector;
 } D_GCC_NEWTON_CLASS_ALIGN_32;
 
 #endif 

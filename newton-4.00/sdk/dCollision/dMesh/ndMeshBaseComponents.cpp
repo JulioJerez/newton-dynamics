@@ -769,19 +769,23 @@ bool ndMeshShapeInstance::operator == (const ndMeshShapeInstance& other) const
 	return test;
 }
 
-void ndMeshShapeInstance::ApplyTransform(const ndMatrix& transform)
+void ndMeshShapeInstance::ApplyTransform(const ndMatrix& matrix)
 {
 	ndMatrix scale(ndGetIdentityMatrix());
 	scale[0][0] = m_scale[0];
 	scale[1][1] = m_scale[1];
 	scale[2][2] = m_scale[2];
 
-	const ndMatrix matrix(m_alignmentMatrix * scale * m_localMatrix * transform);
+	const ndMatrix newTransform(m_alignmentMatrix * scale * m_localMatrix * matrix);
 	
 	ndVector localScale;
 	ndMatrix stretchAxis;
-	matrix.PolarDecomposition(m_localMatrix, localScale, stretchAxis);
-	if (stretchAxis.TestIdentity())
+	newTransform.PolarDecomposition(m_localMatrix, localScale, stretchAxis);
+
+	bool isUniform = ndAbs(localScale.m_x - localScale.m_y) < ndFloat32(1.0e-4f);
+	isUniform = isUniform && ndAbs(localScale.m_x - localScale.m_z) < ndFloat32(1.0e-4f);
+	isUniform = isUniform && stretchAxis.TestIdentity();
+	if (isUniform)
 	{
 		m_shape->ApplyScale(localScale);
 		m_scale = ndVector::m_one & ndVector::m_triplexMask;

@@ -21,13 +21,15 @@ class ParcelContext : public ndTree<ndSharedPtr<ndMesh>, const PrimSpec*>
 		,m_cordinateRotation(ndGetIdentityMatrix())
 		,m_stage(&stage)
 		,m_worldRootNode("")
-		,m_mesh(nullptr)
+		,m_mesh(new ndMesh())
 		,m_collisionOnlyNodes()
 		,m_collisionPairsFilter()
 		,m_metersPerUnit(ndFloat32(1.0f))
 		,m_kilogramPerUnit(ndFloat32(1.0f))
 	{
 		ReadConfigParameters();
+		m_mesh->SetName("dommyRoot");
+
 		stage.Traverse(this, ProcessHierarchy);
 		stage.Traverse(this, ProcessJoints);
 
@@ -261,6 +263,7 @@ void Debug(const char* const path)
 	{
 		"joint.usda",
 		"sphere.usda",
+		"capsule.usda",
 		"boxBox.usda",
 		"boxQuad.usda",
 		"pairFilters.usda",
@@ -350,7 +353,7 @@ int main(int argc, char** argv)
 	ParcelContext filter(stage);
 
 	// test saving the mesh 
-	if (*filter.m_mesh)
+	if (filter.m_mesh->GetChildren().GetCount())
 	{
 		ndString path(src.GetPath() + src.GetName() + ".nd");
 		ndMeshLoader loader(filter.m_mesh);
@@ -492,10 +495,6 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		{
 			ndSharedPtr<ndMesh> childNode(new ndMesh());
 			node = Insert(childNode, spec);
-			if (!m_mesh)
-			{
-				m_mesh = childNode;
-			}
 		}
 
 		const ndString name(spec->name().c_str());
@@ -510,8 +509,11 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			{
 				return true;
 			}
-			//ndAssert(parentNode);
 			parentNode->GetInfo()->AddChild(node->GetInfo());
+		}
+		else
+		{
+			m_mesh->AddChild(node->GetInfo());
 		}
 
 		bool m_hasRididBody = false;
@@ -592,10 +594,14 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 			m_collisionOnlyNodes.Insert(0, *node->GetInfo());
 		}
 
-		ndFloat32 size = ndFloat32(1.0f);
+		ndFloat32 meshSize = ndFloat32(1.0f);
+		ndFloat32 boxSize = ndFloat32(1.0f);
+		ndFloat32 sphereRadius = ndFloat32(0.5f);
+		ndFloat32 cylinderHeight = ndFloat32(2.0f);
 		ndVector transfromScale(1.0f);
 		ndQuaternion rotation;
 		ndVector translation (ndVector::m_wOne);
+		ndMatrix constructionMatrix (ndYawMatrix(ndFloat32(90.0f) * ndDegreeToRad));
 
 		ndArray<ndVector> uvArray;
 		ndArray<ndVector> normalsArray;
@@ -621,7 +627,28 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		
 			if (proName == "size")
 			{
-				size = GetFloat(spec, slot.name_id);
+				boxSize = GetFloat(spec, slot.name_id);
+			}
+			else if (proName == "radius")
+			{
+				sphereRadius = GetFloat(spec, slot.name_id);
+			}
+			else if (proName == "axis")
+			{
+				ndString axixdir (spec->property_value(slot.name_id)->as_token().c_str());
+				axixdir.ToLower();
+				if (axixdir == "x")
+				{
+					constructionMatrix = ndGetIdentityMatrix();
+				}
+				else if (axixdir == "y")
+				{
+					constructionMatrix = ndRollMatrix(ndFloat32(90.0f)* ndDegreeToRad);
+				}
+			}
+			else if (proName == "height")
+			{
+				cylinderHeight = GetFloat(spec, slot.name_id);
 			}
 			else if (proName == "physics:mass")
 			{
@@ -869,34 +896,74 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 		ndMesh::ndPrimitveTypeParameters primitiveParamerers;
 		if (!strcmp(keyword, "cube"))
 		{
-			primitiveParamerers.m_box.m_x = size;
-			primitiveParamerers.m_box.m_y = size;
-			primitiveParamerers.m_box.m_z = size;
+			primitiveParamerers.m_box.m_x = boxSize;
+			primitiveParamerers.m_box.m_y = boxSize;
+			primitiveParamerers.m_box.m_z = boxSize;
 			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_cube);
 			node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
 
 			if (dynamicBody)
 			{
 				ndMeshCollisionShapeBox* const shapePtr = new ndMeshCollisionShapeBox();
-				shapePtr->m_x = size;
-				shapePtr->m_y = size;
-				shapePtr->m_z = size;
+				shapePtr->m_x = boxSize;
+				shapePtr->m_y = boxSize;
+				shapePtr->m_z = boxSize;
 				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
 				dynamicBody->m_shapeInstance.m_shape = shape;
 			}
 		}
 		else if (!strcmp(keyword, "sphere"))
 		{
-			primitiveParamerers.m_sphere.m_radius = size;
+			primitiveParamerers.m_sphere.m_radius = sphereRadius;
 			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_sphere);
 			node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
 
 			if (dynamicBody)
 			{
 				ndMeshCollisionShapeSphere* const shapePtr = new ndMeshCollisionShapeSphere();
-				shapePtr->m_radius = size;
+				shapePtr->m_radius = sphereRadius;
 				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
 				dynamicBody->m_shapeInstance.m_shape = shape;
+			}
+		}
+		else if (!strcmp(keyword, "capsule"))
+		{
+			primitiveParamerers.m_capsule.m_radio0 = sphereRadius;
+			primitiveParamerers.m_capsule.m_radio1 = sphereRadius;
+			primitiveParamerers.m_capsule.m_height = cylinderHeight;
+			node->GetInfo()->SetGeometryMatrix(constructionMatrix);
+			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_capsule);
+			node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
+
+			if (dynamicBody)
+			{
+				ndMeshCollisionShapeCapsule* const shapePtr = new ndMeshCollisionShapeCapsule();
+				shapePtr->m_radius0 = sphereRadius;
+				shapePtr->m_radius1 = sphereRadius;
+				shapePtr->m_height = cylinderHeight;
+				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
+				dynamicBody->m_shapeInstance.m_shape = shape;
+				dynamicBody->m_shapeInstance.m_localMatrix = constructionMatrix;
+			}
+		}
+		else if (!strcmp(keyword, "cylinder"))
+		{
+			primitiveParamerers.m_capsule.m_radio0 = sphereRadius;
+			primitiveParamerers.m_capsule.m_radio1 = sphereRadius;
+			primitiveParamerers.m_capsule.m_height = cylinderHeight;
+			node->GetInfo()->SetGeometryMatrix(constructionMatrix);
+			node->GetInfo()->SetGeometryPrimitiveType(ndMesh::m_cylinder);
+			node->GetInfo()->SetPrimitiveTypeParameters(primitiveParamerers);
+
+			if (dynamicBody)
+			{
+				ndMeshCollisionShapeCylinder* const shapePtr = new ndMeshCollisionShapeCylinder();
+				shapePtr->m_radius0 = sphereRadius;
+				shapePtr->m_radius1 = sphereRadius;
+				shapePtr->m_height = cylinderHeight;
+				ndSharedPtr<ndMeshCollisionShape> shape(shapePtr);
+				dynamicBody->m_shapeInstance.m_shape = shape;
+				dynamicBody->m_shapeInstance.m_localMatrix = constructionMatrix;
 			}
 		}
 		else if (!strcmp(keyword, "mesh"))
@@ -940,7 +1007,7 @@ bool ParcelContext::ProcessHierarchy(const UsdPrim& prim)
 				return MapSlot(dataCount);
 			};
 
-			const ndBigVector scale(ndVector(size)& ndVector::m_triplexMask);
+			const ndBigVector scale(ndVector(meshSize) & ndVector::m_triplexMask);
 			for (ndInt32 j = 0; j < pointsArray.GetCount(); ++j)
 			{
 				pointsArray[j] *= scale;
@@ -1182,6 +1249,7 @@ bool ParcelContext::ProcessCloseLoops(const UsdPrim& prim)
 				{
 					if (!node->GetParent())
 					{
+						ndAssert(0);
 						node1 = m_mesh;
 					}
 					else
@@ -1246,10 +1314,6 @@ void ParcelContext::ReadConfigParameters()
 
 void ParcelContext::BuildComplementCollidingPairs()
 {
-	if (!m_mesh)
-	{
-		return;
-	}
 	ndArray<ndMesh*> bodies;
 	auto GetBodies = [&](ndMesh* const node)
 	{
@@ -1287,17 +1351,12 @@ void ParcelContext::SaveCollidingPairs()
 
 void ParcelContext::ApplyTransforms()
 {
-	if (!m_mesh)
-	{
-		return;
-	}
-
 	// scale mesh
-	ndMatrix scaleMatrx(ndGetIdentityMatrix());
-	scaleMatrx[0][0] = m_metersPerUnit;
-	scaleMatrx[1][1] = m_metersPerUnit;
-	scaleMatrx[2][2] = m_metersPerUnit;
-	m_mesh->ApplyTransform(scaleMatrx * m_cordinateRotation);
+	ndMatrix scaleMatrix(ndGetIdentityMatrix());
+	scaleMatrix[0][0] = m_metersPerUnit;
+	scaleMatrix[1][1] = m_metersPerUnit;
+	scaleMatrix[2][2] = m_metersPerUnit;
+	m_mesh->ApplyTransform(scaleMatrix * m_cordinateRotation);
 
 	const ndMatrix rotation(m_cordinateRotation);
 	const ndMatrix invRotation(rotation.OrthoInverse());
@@ -1455,6 +1514,14 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	bool hasHigh[6] = { false, false, false, false, false, false };
 	ndFloat32 limitLow[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 	ndFloat32 limitHigh[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	ndFloat32 springConst[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	ndFloat32 damperConst[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+	ndFloat32 maxForce[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+
+	ndFloat32 linearRegularizer = 1.0e-3f;
+	ndFloat32 angularRegularizer = 1.0e-3f;
+
+	ndString newtonJoint("");
 
 	auto AxisIndex = [](const ndString& axisName) -> ndInt32
 	{
@@ -1555,6 +1622,41 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 		else if (proName.Find("drive:") == 0)
 		{
 			// Optional: parse stiffness / damping / targetVelocity / targetPosition
+			//ndFloat32 springConst[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+			//ndFloat32 damperConst[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+			const char* labels[] = { "transx", "transy", "transz", "rotx", "roty", "rotz" };
+			ndInt32 idx = 0;
+			for (ndInt32 i = 0; i < 6; ++i)
+			{
+				if (proName.Find(labels[i]) != -1)
+				{
+					idx = i;
+				}
+			}
+			if (proName.Find("physics:damping") != -1)
+			{
+				damperConst[idx] = GetFloat(spec, slot.name_id);
+			}
+			else if (proName.Find("physics:stiffness") != -1)
+			{
+				springConst[idx] = GetFloat(spec, slot.name_id);
+			}
+			else if (proName.Find("physics:maxforce") != -1)
+			{
+				maxForce[idx] = GetFloat(spec, slot.name_id);
+			}
+		}
+		else if (proName.Find("newton:jointtype") == 0)
+		{
+			newtonJoint = ndString(spec->property_value(slot.name_id)->as_string().c_str());
+		}
+		else if (proName.Find("newton:linearregularizer") == 0)
+		{
+			linearRegularizer = GetFloat(spec, slot.name_id);
+		}
+		else if (proName.Find("newton:angularregularizer") == 0)
+		{
+			angularRegularizer = GetFloat(spec, slot.name_id);
 		}
 	}
 
@@ -1642,6 +1744,7 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	}
 	else if (explicitJoint == ndJointFixDistance::StaticClassName())
 	{
+		ndAssert(0);
 		const ndMatrix align(AlignXToAxis(freeMask));
 		frame0 = align * frame0;
 		frame1 = align * frame1;
@@ -1663,86 +1766,118 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	}
 	else if (explicitJoint == "extractJoint")
 	{
-		switch (lockMask)
+		if (newtonJoint == "")
 		{
-			case kAllDofs: // 0b111111 -> Fixed joint
+			switch (lockMask)
 			{
-				ndAssert(0);
-				//meshJoint = ndSharedPtr<ndMeshJoint>(new ndMeshJointFix6dof(frame0, frame1));
-				break;
-			}
-
-			case (kAllDofs & ~kRotX): // 0b110111 -> Hinge around X
-			case (kAllDofs & ~kRotY): // 0b101111 -> Hinge around Y
-			case (kAllDofs & ~kRotZ): // 0b011111 -> Hinge around Z
-			{
-				const ndMatrix align(AlignXToAxis(freeMask));
-				frame0 = align * frame0;
-				frame1 = align * frame1;
-		
-				ndMeshJointHinge* const hinge = new ndMeshJointHinge(node0);
-				hinge->m_localFrame0 = frame0;
-				hinge->m_localFrame1 = frame1;
-
-				const ndInt32 rotIdx = (freeMask & kRotY) ? 4 : ((freeMask & kRotZ) ? 5 : 3);
-				if (hasLow[rotIdx] && hasHigh[rotIdx] && (limitLow[rotIdx] <= limitHigh[rotIdx]))
+				case kAllDofs: // 0b111111 -> Fixed joint
 				{
 					ndAssert(0);
-					hinge->m_axis.m_minLimit = limitLow[rotIdx];
-					hinge->m_axis.m_maxLimit = limitHigh[rotIdx];
+					//meshJoint = ndSharedPtr<ndMeshJoint>(new ndMeshJointFix6dof(frame0, frame1));
+					break;
 				}
-				meshJoint = ndSharedPtr<ndMeshJoint>(hinge);
-				break;
+
+				case (kAllDofs & ~kRotX): // 0b110111 -> Hinge around X
+				case (kAllDofs & ~kRotY): // 0b101111 -> Hinge around Y
+				case (kAllDofs & ~kRotZ): // 0b011111 -> Hinge around Z
+				{
+					const ndMatrix align(AlignXToAxis(freeMask));
+					frame0 = align * frame0;
+					frame1 = align * frame1;
+
+					ndMeshJointHinge* const hinge = new ndMeshJointHinge(node0);
+					hinge->m_localFrame0 = frame0;
+					hinge->m_localFrame1 = frame1;
+
+					const ndInt32 rotIdx = (freeMask & kRotY) ? 4 : ((freeMask & kRotZ) ? 5 : 3);
+					if (hasLow[rotIdx] && hasHigh[rotIdx] && (limitLow[rotIdx] <= limitHigh[rotIdx]))
+					{
+						ndAssert(0);
+						hinge->m_axis.m_minLimit = limitLow[rotIdx];
+						hinge->m_axis.m_maxLimit = limitHigh[rotIdx];
+					}
+					meshJoint = ndSharedPtr<ndMeshJoint>(hinge);
+					break;
+				}
+
+				case (kAllDofs & ~kTransX): // 0b111110 -> Slider along X
+				case (kAllDofs & ~kTransY): // 0b111101 -> Slider along Y
+				case (kAllDofs & ~kTransZ): // 0b111011 -> Slider along Z
+				{
+					ndAssert(0);
+					//const ndMatrix align(AlignXToAxis(freeMask));
+					//frame0 = align * frame0;
+					//frame1 = align * frame1;
+					//
+					//ndMeshJointSlider* const slider = new ndMeshJointSlider(frame0, frame1);
+					//const ndInt32 transIdx = (freeMask & kTransY) ? 1 : ((freeMask & kTransZ) ? 2 : 0);
+					//if (hasLow[transIdx] && hasHigh[transIdx] && (limitLow[transIdx] <= limitHigh[transIdx]))
+					//{
+					//	// Note: scaled by m_metersPerUnit later if ApplyTransforms scales joint limits, or scale here
+					//	slider->m_minDistance = limitLow[transIdx] * m_metersPerUnit;
+					//	slider->m_maxDistance = limitHigh[transIdx] * m_metersPerUnit;
+					//}
+					//meshJoint = ndSharedPtr<ndMeshJoint>(slider);
+					break;
+				}
+
+				case kTransAll: // 0b000111 -> Spherical (Ball and Socket)
+				{
+					ndAssert(0);
+					//ndMeshJointSpherical* const spherical = new ndMeshJointSpherical(frame0, frame1);
+					//meshJoint = ndSharedPtr<ndMeshJoint>(spherical);
+					break;
+				}
+				case (kAllDofs & ~(kRotX | kRotY)): // Double hinge (X & Y free)
+				case (kAllDofs & ~(kRotX | kRotZ)): // Double hinge (X & Z free)
+				case (kAllDofs & ~(kRotY | kRotZ)): // Double hinge (Y & Z free)
+				{
+					ndAssert(0);
+					// Pin 0 along first free axis in frame0, Pin 1 along second free axis in frame1
+					//const uint8_t firstAxis = (freeMask & kRotX) ? kRotX : kRotY;
+					//const uint8_t secondAxis = (freeMask & kRotZ) ? kRotZ : kRotY;
+					//frame0 = AlignXToAxis(firstAxis) * frame0;
+					//frame1 = AlignXToAxis(secondAxis) * frame1;
+					//meshJoint = ndSharedPtr(new ndMeshJointDoubleHinge(frame0, frame1));
+					break;
+				}
+				default:
+				{
+					// General multi-DOF joint fallback
+					meshJoint = ndSharedPtr<ndMeshJoint>(new ndMeshJointFix6dof(node0));
+					meshJoint->m_localFrame0 = frame0;
+					meshJoint->m_localFrame1 = frame1;
+					break;
+				}
+			}
+		}
+		else if (newtonJoint == ndIk6DofEffector::StaticClassName())
+		{
+			ndMeshJointIk6DofEffector* const effector = new ndMeshJointIk6DofEffector(node0);
+			meshJoint = ndSharedPtr<ndMeshJoint>(effector);
+			meshJoint->m_localFrame0 = frame0;
+			meshJoint->m_localFrame1 = frame1;
+
+			for (ndInt32 i = 0; i < 6; ++i)
+			{
+				effector->m_limits[i].m_min = limitLow[i];
+				effector->m_limits[i].m_max = limitHigh[i];
 			}
 
-			case (kAllDofs & ~kTransX): // 0b111110 -> Slider along X
-			case (kAllDofs & ~kTransY): // 0b111101 -> Slider along Y
-			case (kAllDofs & ~kTransZ): // 0b111011 -> Slider along Z
-			{
-				ndAssert(0);
-				//const ndMatrix align(AlignXToAxis(freeMask));
-				//frame0 = align * frame0;
-				//frame1 = align * frame1;
-				//
-				//ndMeshJointSlider* const slider = new ndMeshJointSlider(frame0, frame1);
-				//const ndInt32 transIdx = (freeMask & kTransY) ? 1 : ((freeMask & kTransZ) ? 2 : 0);
-				//if (hasLow[transIdx] && hasHigh[transIdx] && (limitLow[transIdx] <= limitHigh[transIdx]))
-				//{
-				//	// Note: scaled by m_metersPerUnit later if ApplyTransforms scales joint limits, or scale here
-				//	slider->m_minDistance = limitLow[transIdx] * m_metersPerUnit;
-				//	slider->m_maxDistance = limitHigh[transIdx] * m_metersPerUnit;
-				//}
-				//meshJoint = ndSharedPtr<ndMeshJoint>(slider);
-				break;
-			}
+			effector->m_linearSpring = springConst[0];
+			effector->m_linearDamper = damperConst[0];
+			effector->m_linearMaxForce = maxForce[0];
+			effector->m_linearRegularizer = linearRegularizer;
 
-			case kTransAll: // 0b000111 -> Spherical (Ball and Socket)
-			{
-				ndAssert(0);
-				//ndMeshJointSpherical* const spherical = new ndMeshJointSpherical(frame0, frame1);
-				//meshJoint = ndSharedPtr<ndMeshJoint>(spherical);
-				break;
-			}
-			case (kAllDofs & ~(kRotX | kRotY)): // Double hinge (X & Y free)
-			case (kAllDofs & ~(kRotX | kRotZ)): // Double hinge (X & Z free)
-			case (kAllDofs & ~(kRotY | kRotZ)): // Double hinge (Y & Z free)
-			{
-				ndAssert(0);
-				// Pin 0 along first free axis in frame0, Pin 1 along second free axis in frame1
-				//const uint8_t firstAxis = (freeMask & kRotX) ? kRotX : kRotY;
-				//const uint8_t secondAxis = (freeMask & kRotZ) ? kRotZ : kRotY;
-				//frame0 = AlignXToAxis(firstAxis) * frame0;
-				//frame1 = AlignXToAxis(secondAxis) * frame1;
-				//meshJoint = ndSharedPtr(new ndMeshJointDoubleHinge(frame0, frame1));
-				break;
-			}
-			default:
-			{
-				// General multi-DOF joint fallback
-				ndAssert(0);
-				//meshJoint = ndSharedPtr(new ndMeshJointFix6dof(frame0, frame1));
-				break;
-			}
+			effector->m_rotationEnabled = 1;
+			effector->m_angularSpring = springConst[3];
+			effector->m_angularDamper = damperConst[3];
+			effector->m_angularMaxTorque = maxForce[3];
+			effector->m_angularRegularizer = angularRegularizer;
+		}
+		else
+		{
+			ndAssert(0);
 		}
 	}
 	else
@@ -1839,11 +1974,6 @@ bool ParcelContext::ProcessJointCollision(const UsdPrim& prim)
 
 void ParcelContext::CollapseCollisionOnlyNodes()
 {
-	if (!m_mesh)
-	{
-		return;
-	}
-	
 	ndSharedPtr<ndMesh> duplicade(m_mesh->CreateClone());
 	
 	ndTree<const ndMesh*, const ndMesh*> map;
@@ -1893,10 +2023,7 @@ void ParcelContext::CollapseCollisionOnlyNodes()
 				// apply the conversion here, for now just remove the child
 				ndSharedPtr<ndMesh> child(meshNode->GetSharedPtr());
 				ndSharedPtr<ndMesh> parent(child->GetParent()->GetSharedPtr());
-				if (!parent)
-				{
-					parent = m_mesh;
-				}
+				ndAssert(parent);
 
 				// transfer rigid body
 				ndMeshBodyDynamic* const childRigidBody = reinterpret_cast<ndMeshBodyDynamic*>(*child->GetRigidBody());
@@ -2009,7 +2136,9 @@ void ParcelContext::ApplyMassDistribution()
 				}
 				else if (
 					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeBox::StaticClassName()) ||
-					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeSphere::StaticClassName()))
+					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeSphere::StaticClassName()) ||
+					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeCylinder::StaticClassName()) ||
+					body->m_shapeInstance.m_shape->IsType(ndMeshCollisionShapeCapsule::StaticClassName()))
 				{
 					ndSharedPtr<ndShapeInstance> instance(body->m_shapeInstance.CreateObject());
 
@@ -2079,5 +2208,20 @@ void ParcelContext::AcyclicGraphFixup()
 			parentNode->SetJoint(loop->m_joint);
 			loopsJoints->m_loopJoints.Remove(loopNode);
 		}
+	}
+
+	if (m_mesh->GetChildren().GetCount() == 3)
+	{
+		ndSharedPtr<ndMesh> mesh(m_mesh);
+		ndSharedPtr<ndMesh> loops(m_mesh->GetLoopJoints()->GetSharedPtr());
+		ndSharedPtr<ndMesh> pairs(m_mesh->GetCollingPairs()->GetSharedPtr());
+		m_mesh->RemoveChild(loops);
+		m_mesh->RemoveChild(pairs);
+
+		ndSharedPtr<ndMesh> childMesh(m_mesh->GetChildren().GetFirst()->GetInfo());
+		m_mesh->RemoveChild(childMesh);
+		m_mesh = childMesh;
+		m_mesh->AddChild(loops, true);
+		m_mesh->AddChild(pairs, true);
 	}
 }

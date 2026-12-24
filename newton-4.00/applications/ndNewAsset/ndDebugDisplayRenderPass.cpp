@@ -133,8 +133,6 @@ void ndDebugDisplayRenderPass::RebuildVisualDebugMesh()
 			{
 				ndRenderPrimitive::ndDescriptor descriptor(m_owner);
 				descriptor.m_collision = ndSharedPtr<ndShapeInstance>(kinematicBody->m_shapeInstance.CreateObject());
-				//descriptor.m_collision->SetScale(ndVector::m_one);
-				//descriptor.m_collision->SetLocalMatrix(ndGetIdentityMatrix());
 				descriptor.m_collision->SetScale(kinematicBody->m_shapeInstance.m_scale);
 				descriptor.m_collision->SetLocalMatrix(kinematicBody->m_shapeInstance.m_localMatrix);
 				descriptor.m_collision->m_alignmentMatrix = kinematicBody->m_shapeInstance.m_alignmentMatrix;
@@ -228,11 +226,11 @@ void ndDebugDisplayRenderPass::ResetScene()
 				descriptor.m_collision->SetScale(ndVector::m_one);
 				descriptor.m_collision->SetLocalMatrix(ndGetIdentityMatrix());
 
-				descriptor.m_meshBuildMode = ndRenderPrimitive::m_debugMeshHiddenLines;
-				entry.m_zBufferShape = ndSharedPtr<ndRenderPrimitive>(new ndRenderPrimitive(descriptor));
-
 				descriptor.m_meshBuildMode = ndRenderPrimitive::m_debugMeshWireFrame;
 				entry.m_wireFrameShape = ndSharedPtr<ndRenderPrimitive>(new ndRenderPrimitive(descriptor));
+
+				descriptor.m_meshBuildMode = ndRenderPrimitive::m_debugMeshHiddenLines;
+				entry.m_zBufferShape = ndSharedPtr<ndRenderPrimitive>(new ndRenderPrimitive(descriptor));
 			}
 		}
 	};
@@ -250,6 +248,14 @@ void ndDebugDisplayRenderPass::DrawLine(const ndVector& p0, const ndVector& p1, 
 	line.m_point = p1;
 	line.m_color = color;
 	m_debugLines.PushBack(line);
+}
+
+void ndDebugDisplayRenderPass::DrawPoint(const ndVector& point, const ndVector& color, ndFloat32)
+{
+	ndPointColor line;
+	line.m_point = point;
+	line.m_color = color;
+	m_debugPoints.PushBack(line);
 }
 
 ndFixSizeArray<ndDebugDisplayRenderPass::ndPointNormalColor, 256> ndDebugDisplayRenderPass::GenerateBone(const ndMesh* boneNode)
@@ -608,27 +614,6 @@ void ndDebugDisplayRenderPass::RenderCloseLoopJoints()
 
 		// draw Gizmo
 		m_owner->ClearZBuffer();
-		//for (ndList<ndDebugMesh>::ndNode* ptr = m_debugMesh.GetFirst(); ptr; ptr = ptr->GetNext())
-		//{
-		//	const ndDebugMesh& debugMesh = ptr->GetInfo();
-		//	const ndRenderPrimitive* const primitive = *debugMesh.m_zBufferShape;
-		//	if (primitive && primitive->m_segments.GetCount())
-		//	{
-		//		if (currentLoopJointSelection->m_childNode->GetName() == debugMesh.m_parent->m_name)
-		//				{
-		//			const ndSharedPtr<ndMeshBody> body (currentLoopJointSelection->m_childNode->GetRigidBody());
-		//			const ndMatrix frame(currentLoopJointSelection->m_joint->m_localFrame0 * debugMesh.m_parent->m_globalMatrix);
-		//			DrawFrame(frame);
-		//				}
-		//		else if (currentLoopJointSelection->m_parentNode->GetName() == debugMesh.m_parent->m_name)
-		//				{
-		//			const ndSharedPtr<ndMeshBody> body(currentLoopJointSelection->m_parentNode->GetRigidBody());
-		//			const ndMatrix frame(currentLoopJointSelection->m_joint->m_localFrame1 * debugMesh.m_parent->m_globalMatrix);
-		//			DrawFrame(frame);
-		//		}
-		//	}
-		//}
-
 		const ndMeshJoint* const meshJoint = *currentLoopJointSelection->m_joint;
 
 		ndBodyDynamic body0;
@@ -649,9 +634,9 @@ void ndDebugDisplayRenderPass::RenderCloseLoopJoints()
 				SetScale(m_self->m_manager->m_gizmoScale);
 			}
 
-			void DrawPoint(const ndVector&, const ndVector&, ndFloat32) override
+			void DrawPoint(const ndVector& point, const ndVector& color, ndFloat32 sickness) override
 			{
-				ndAssert(0);
+				m_self->DrawPoint(point, color, sickness);
 			}
 
 			virtual void DrawLine(const ndVector& p0, const ndVector& p1, const ndVector& color, ndFloat32) override

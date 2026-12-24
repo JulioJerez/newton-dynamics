@@ -821,7 +821,8 @@ void ndRenderPrimitiveImplement::BuildWireframeDebugMesh(const ndRenderPrimitive
 				ndVector normal((p1 - p0).CrossProduct(p2 - p0));
 				ndAssert(normal.m_w == ndFloat32(0.0f));
 				ndAssert(ndCheckVector(normal));
-				if (normal.DotProduct(normal).GetScalar() > ndFloat32(1.0e-6f))
+				ndFloat32 mag2 = normal.DotProduct(normal).GetScalar();
+				if (mag2 > ndFloat32(1.0e-8f))
 				{
 					normal = normal.Normalize();
 					ndInt32 i0 = vertexCount - 1;

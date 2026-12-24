@@ -614,7 +614,7 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	//fprintf(m_file, "%s   (interpolation = \"faceVarying\")\n", indent.GetStr());
 }
 
-void ndUsdImportExport::WriteJointTrasnform(
+void ndUsdImportExport::WriteJointTransform(
 	const ndMesh* const node0, const ndMesh* const node1, 
 	const ndMeshJoint* const joint, const ndString& indent)
 {
@@ -666,40 +666,246 @@ void ndUsdImportExport::WriteJointPropertiesFix6dof(const ndMesh* const node0, c
 	fprintf(m_file, "%sdef PhysicsFixedJoint \"%s\"\n", indent.GetStr(), name.GetStr());
 	fprintf(m_file, "%s{\n", indent.GetStr());
 	
-	WriteJointTrasnform(node0, node1, joint, indent);
+	WriteJointTransform(node0, node1, joint, indent);
 	
+	fprintf(m_file, "%s}\n", indent.GetStr());
+}
+
+void ndUsdImportExport::WriteJointProperties6DofEffector(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent)
+{
+	const ndMeshJointIk6DofEffector* const effector = static_cast<const ndMeshJointIk6DofEffector*>(joint);
+
+	ndString name(GetJointUniqueName(joint));
+	fprintf(m_file, "%sdef PhysicsJoint \"%s\"\n", indent.GetStr(), name.GetStr());
+	fprintf(m_file, "%s(\n", indent.GetStr());
+	fprintf(m_file, "%s   prepend apiSchemas = [\n", indent.GetStr());
+
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:transX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:transY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:transZ\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:rotX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:rotY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:rotZ\",\n", indent.GetStr());
+
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:transX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:transY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:transZ\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:rotX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:rotY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:rotZ\"\n", indent.GetStr());
+
+	fprintf(m_file, "%s   ]\n", indent.GetStr());
+	fprintf(m_file, "%s)\n", indent.GetStr());
+
+	fprintf(m_file, "%s{\n", indent.GetStr());
+
+	WriteJointTransform(node0, node1, joint, indent);
+
+	const char* usdLabel[] = { "transX", "transY", "transZ", "rotX", "rotY", "rotZ" };
+	for (ndInt32 i = 0; i < 6; ++i)
+	{
+		char label[256];
+		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:low = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_limits[i].m_min);
+
+		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:high = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_limits[i].m_max);
+	}
+
+	// linear actuators
+	for (ndInt32 i = 0; i < 3; ++i)
+	{
+		char label[256];
+		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:stiffness = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_linearSpring);
+
+		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:damping = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_linearDamper);
+
+		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:maxForce = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_linearMaxForce);
+
+		snprintf(label, sizeof(label) - 1, "uniform token drive:%s:physics:type = \"force\"", usdLabel[i]);
+		fprintf(m_file, "%s   %s\n", indent.GetStr(), label);
+	}
+
+	// angular actuators
+	for (ndInt32 i = 3; i < 6; ++i)
+	{
+		char label[256];
+		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:stiffness = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_angularSpring);
+
+		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:damping = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_angularDamper);
+
+		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:maxForce = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_angularMaxTorque);
+
+		snprintf(label, sizeof(label) - 1, "uniform token drive:%s:physics:type = \"force\"", usdLabel[i]);
+		fprintf(m_file, "%s   %s\n", indent.GetStr(), label);
+
+		//float drive : transX:physics:targetPosition = 0.0
+		//float drive : transX:physics:targetVelocity = 0.0
+	}
+
+	// add some custom data only for the newton game dynamics sdk.
+	fprintf(m_file, "%s   custom string newton:jointType = \"%s\"\n", indent.GetStr(), ndIk6DofEffector::StaticClassName());
+	fprintf(m_file, "%s   custom float newton:linearRegularizer = %g\n", indent.GetStr(), effector->m_angularRegularizer);
+	fprintf(m_file, "%s   custom float newton:angularRegularizer  = %g\n", indent.GetStr(), effector->m_angularRegularizer);
+
 	fprintf(m_file, "%s}\n", indent.GetStr());
 }
 
 void ndUsdImportExport::WriteJointPropertiesHinge(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent)
 {
+	const ndMeshJointHinge* const hinge = static_cast<const ndMeshJointHinge*>(joint);
 	ndString name(GetJointUniqueName(joint));
-	fprintf(m_file, "%sdef PhysicsRevoluteJoint \"%s\"\n", indent.GetStr(), name.GetStr());
+	ndString definition("def PhysicsRevoluteJoint \"");
+	definition += name.GetStr();
+	definition += "\"";
+
+	bool isActuated = (hinge->m_axis.m_springK > 0.0f) || (hinge->m_axis.m_damperC > 0.0f);
+	if (isActuated)
+	{
+		definition += " (prepend apiSchemas = [\"PhysicsDriveAPI:angular\"])";
+	}
+	fprintf(m_file, "%s%s\n", indent.GetStr(), definition.GetStr());
 	
 	fprintf(m_file, "%s{\n", indent.GetStr());
-	WriteJointTrasnform(node0, node1, joint, indent);
+	WriteJointTransform(node0, node1, joint, indent);
 	fprintf(m_file, "%s   uniform token physics:axis = \"X\"\n", indent.GetStr());
 	
+	if (hinge->m_axis.m_limitState)
+	{
+		fprintf(m_file, "%s   float physics:lowerLimit = %g\n", indent.GetStr(), hinge->m_axis.m_minLimit);
+		fprintf(m_file, "%s   float physics:upperLimit = %g\n", indent.GetStr(), hinge->m_axis.m_maxLimit);
+	}
+
+	if (isActuated)
+	{
+		//fprintf(m_file, "%s   uniform token drive:angular:physics:type = \"force\"\n", indent.GetStr());
+		fprintf(m_file, "%s   float drive:angular:physics:stiffness = %g\n", indent.GetStr(), hinge->m_axis.m_springK);
+		fprintf(m_file, "%s   float drive:angular:physics:damping = %g\n", indent.GetStr(), hinge->m_axis.m_damperC);
+		fprintf(m_file, "%s   custom float newton:springDamperRegularizer = %g\n", indent.GetStr(), hinge->m_axis.m_springDamperRegularizer);
+	}
+
 	fprintf(m_file, "%s}\n", indent.GetStr());
 }
 
 void ndUsdImportExport::WriteJointPropertiesSlider(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent)
 {
+	const ndMeshJointSlider* const slider = static_cast<const ndMeshJointSlider*>(joint);
 	ndString name(GetJointUniqueName(joint));
-	fprintf(m_file, "%sdef PhysicsPrismaticJoint \"%s\"\n", indent.GetStr(), name.GetStr());
+	ndString definition("def PhysicsPrismaticJoint \"");
+	definition += name.GetStr();
+	definition += "\"";
+
+	bool isActuated = (slider->m_axis.m_springK > 0.0f) || (slider->m_axis.m_damperC > 0.0f);
+	if (isActuated)
+	{
+		definition += " (prepend apiSchemas = [\"PhysicsDriveAPI:linear\"])";
+	}
+	fprintf(m_file, "%s%s\n", indent.GetStr(), definition.GetStr());
 
 	fprintf(m_file, "%s{\n", indent.GetStr());
-	WriteJointTrasnform(node0, node1, joint, indent);
+	WriteJointTransform(node0, node1, joint, indent);
 	fprintf(m_file, "%s   uniform token physics:axis = \"X\"\n", indent.GetStr());
+
+	if (slider->m_axis.m_limitState)
+	{
+		fprintf(m_file, "%s   float physics:lowerLimit = %g\n", indent.GetStr(), slider->m_axis.m_minLimit);
+		fprintf(m_file, "%s   float physics:upperLimit = %g\n", indent.GetStr(), slider->m_axis.m_maxLimit);
+	}
+
+	if (isActuated)
+	{
+		//fprintf(m_file, "%s   uniform token drive:angular:physics:type = \"force\"\n", indent.GetStr());
+		fprintf(m_file, "%s   float drive:linear:physics:stiffness = %g\n", indent.GetStr(), slider->m_axis.m_springK);
+		fprintf(m_file, "%s   float drive:linear:physics:damping = %g\n", indent.GetStr(), slider->m_axis.m_damperC);
+		fprintf(m_file, "%s   custom float newton:springDamperRegularizer = %g\n", indent.GetStr(), slider->m_axis.m_springDamperRegularizer);
+	}
+
+	fprintf(m_file, "%s}\n", indent.GetStr());
+}
+
+void ndUsdImportExport::WriteJointPropertiesDoubleHinge(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent)
+{
+	const ndMeshJointDoubleHinge* const hinge = static_cast<const ndMeshJointDoubleHinge*>(joint);
+
+	ndString name(GetJointUniqueName(joint));
+	fprintf(m_file, "%sdef PhysicsJoint \"%s\"\n", indent.GetStr(), name.GetStr());
+	fprintf(m_file, "%s(\n", indent.GetStr());
+	fprintf(m_file, "%s   prepend apiSchemas = [\n", indent.GetStr());
+
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:rotX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsDriveAPI:rotY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:transX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:transY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:transZ\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:rotX\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:rotY\",\n", indent.GetStr());
+	fprintf(m_file, "%s     \"PhysicsLimitAPI:rotZ\"\n", indent.GetStr());
+
+	fprintf(m_file, "%s   ]\n", indent.GetStr());
+	fprintf(m_file, "%s)\n", indent.GetStr());
+
+	fprintf(m_file, "%s{\n", indent.GetStr());
+
+	WriteJointTransform(node0, node1, joint, indent);
+
+	if (hinge->m_axis0.m_limitState)
+	{
+		fprintf(m_file, "%s   float limit:rotX:physics:low = %g\n", indent.GetStr(), hinge->m_axis0.m_minLimit);
+		fprintf(m_file, "%s   float limit:rotX:physics:high = %g\n", indent.GetStr(), hinge->m_axis0.m_maxLimit);
+	}
+
+	if (hinge->m_axis1.m_limitState)
+	{
+		fprintf(m_file, "%s   float limit:rotY:physics:low = %g\n", indent.GetStr(), hinge->m_axis1.m_minLimit);
+		fprintf(m_file, "%s   float limit:rotY:physics:high = %g\n", indent.GetStr(), hinge->m_axis1.m_maxLimit);
+	}
+
+	const char* usdLabel[] = { "rotZ","transX", "transY", "transZ"};
+	for (ndInt32 i = 0; i < sizeof (usdLabel) / sizeof (usdLabel[0]); ++i)
+	{
+		char label[256];
+		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:low = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, 1.0f);
+	
+		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:high = ", usdLabel[i]);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, -1.0f);
+	}
+
+	bool isActuated0 = (hinge->m_axis0.m_springK > 0.0f) || (hinge->m_axis0.m_damperC > 0.0f);
+	ndAssert(isActuated0);
+	if (isActuated0)
+	{
+		fprintf(m_file, "%s   float drive:rotX:physics:stiffness = %g\n", indent.GetStr(), hinge->m_axis0.m_springK);
+		fprintf(m_file, "%s   float drive:rotX:physics:damping = %g\n", indent.GetStr(), hinge->m_axis0.m_damperC);
+		fprintf(m_file, "%s   custom float newton:angularRegularizerX = %g\n", indent.GetStr(), hinge->m_axis0.m_springDamperRegularizer);
+	}
+
+	bool isActuated1 = (hinge->m_axis1.m_springK > 0.0f) || (hinge->m_axis1.m_damperC > 0.0f);
+	ndAssert(isActuated1);
+	if (isActuated1)
+	{
+		fprintf(m_file, "%s   float drive:rotY:physics:stiffness = %g\n", indent.GetStr(), hinge->m_axis1.m_springK);
+		fprintf(m_file, "%s   float drive:rotY:physics:damping = %g\n", indent.GetStr(), hinge->m_axis1.m_damperC);
+		fprintf(m_file, "%s   custom float newton:angularRegularizerY = %g\n", indent.GetStr(), hinge->m_axis1.m_springDamperRegularizer);
+	}
+
+	// add some custom data only for the newton game dynamics sdk.
+	fprintf(m_file, "%s   custom string newton:jointType = \"%s\"\n", indent.GetStr(), ndJointDoubleHinge::StaticClassName());
 
 	fprintf(m_file, "%s}\n", indent.GetStr());
 }
 
 void ndUsdImportExport::WriteJointProperties(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent)
 {
-	if (joint->IsType(ndMeshJointFix6dof::StaticClassName()))
+	if (joint->IsType(ndMeshJointIk6DofEffector::StaticClassName()))
 	{
-		WriteJointPropertiesFix6dof(node0, node1, joint, indent);
+		WriteJointProperties6DofEffector(node0, node1, joint, indent);
 	}
 	else if (joint->IsType(ndMeshJointHinge::StaticClassName()))
 	{
@@ -709,10 +915,13 @@ void ndUsdImportExport::WriteJointProperties(const ndMesh* const node0, const nd
 	{
 		WriteJointPropertiesSlider(node0, node1, joint, indent);
 	}
+	else if (joint->IsType(ndMeshJointDoubleHinge::StaticClassName()))
+	{
+		WriteJointPropertiesDoubleHinge(node0, node1, joint, indent);
+	}
 	else
 	{
-		ndAssert(0);
-		WriteJointPropertiesFix6dof(node0, node1, joint, indent);
+		WriteJointProperties6DofEffector(node0, node1, joint, indent);
 	}
 }
 

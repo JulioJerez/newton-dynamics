@@ -19,26 +19,28 @@
 class ndGoughStewartPlatform : public ndModelNotify
 {
     public:
-    ndGoughStewartPlatform(ndModelArticulation* const platform, const ndMesh* const rootMesh)
+    ndGoughStewartPlatform(ndModelArticulation* const platform, ndIk6DofEffector* const effector)
         :ndModelNotify()
+        ,m_effector(effector)
     {
         SetModel(platform);
 
-        const ndMesh* const top = rootMesh->FindByName("tableTop");
-        ndAssert(top);
-        const ndMeshCustomPropertyFloat* const x = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_x");
-        const ndMeshCustomPropertyFloat* const y = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_y");
-        const ndMeshCustomPropertyFloat* const z = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_z");
-        const ndMeshCustomPropertyFloat* const pitch = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_pitch");
-        const ndMeshCustomPropertyFloat* const yaw = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_yaw");
-        const ndMeshCustomPropertyFloat* const roll = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_roll");
-
-        m_x = x->m_value;
-        m_y = y->m_value;
-        m_z = z->m_value;
-        m_pitch = pitch->m_value;
-        m_yaw = yaw->m_value;
-        m_roll = roll->m_value;
+        // using the joint paremeters instead.
+        //const ndMesh* const top = rootMesh->FindByName("tableTop");
+        //ndAssert(top);
+        //const ndMeshCustomPropertyFloat* const x = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_x");
+        //const ndMeshCustomPropertyFloat* const y = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_y");
+        //const ndMeshCustomPropertyFloat* const z = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_z");
+        //const ndMeshCustomPropertyFloat* const pitch = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_pitch");
+        //const ndMeshCustomPropertyFloat* const yaw = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_yaw");
+        //const ndMeshCustomPropertyFloat* const roll = (ndMeshCustomPropertyFloat*)top->GetCustomPropertyByName("max_roll");
+        //
+        //m_x = x->m_value;
+        //m_y = y->m_value;
+        //m_z = z->m_value;
+        //m_pitch = pitch->m_value;
+        //m_yaw = yaw->m_value;
+        //m_roll = roll->m_value;
     }
 
     void Update(ndFloat32 timestep, ndInt32 threadId) override
@@ -46,12 +48,13 @@ class ndGoughStewartPlatform : public ndModelNotify
         ndModelNotify::Update(timestep, threadId);
     }
 
-    ndReal m_x;
-    ndReal m_y;
-    ndReal m_z;
-    ndReal m_pitch;
-    ndReal m_yaw;
-    ndReal m_roll;
+    //ndReal m_x;
+    //ndReal m_y;
+    //ndReal m_z;
+    //ndReal m_pitch;
+    //ndReal m_yaw;
+    //ndReal m_roll;
+    ndWeakPtr<ndIk6DofEffector> m_effector;
 };
 
 class ndGoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
@@ -123,9 +126,8 @@ class ndGoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
 
     ndGoughStewartPlatformUI(ndGoughStewartPlatform* const platform)
         :ndDemoUIpanel()
-        ,m_bounds()
         ,m_keyFrame()
-        ,m_effector(nullptr)
+        ,m_effector(platform->m_effector)
     {
         auto ConfigModel = [this](ndModelArticulation::ndNode* const node)
         {
@@ -139,23 +141,15 @@ class ndGoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
                 {
                     m_limits.Append(static_cast<ndJointSlider*>(*node->m_joint));
                 }
-                else if (node->m_joint->IsType(ndIk6DofEffector::StaticClassName()))
-                {
-                    m_effector = static_cast<ndIk6DofEffector*>(*node->m_joint);
-                }
+                //else if (node->m_joint->IsType(ndIk6DofEffector::StaticClassName()))
+                //{
+                //    m_effector = static_cast<ndIk6DofEffector*>(*node->m_joint);
+                //}
             }
         };
         platform->GetModel()->GetAsModelArticulation()->NodeIterator(ConfigModel);
 
-        m_bounds.m_x = platform->m_x * ndReal(0.5f);
-        m_bounds.m_y = platform->m_y;
-        m_bounds.m_z = platform->m_z * ndReal(0.5f);
-
-        m_bounds.m_pitch = platform->m_pitch * ndReal(0.5f);
-        m_bounds.m_yaw = platform->m_yaw * ndReal(0.5f);
-        m_bounds.m_roll = platform->m_roll * ndReal(0.5f);
-
-        m_keyFrame.m_y = platform->m_y * 0.4f;
+        m_keyFrame.m_y = 0.1f;
     }
 
     bool CheckLimits() const
@@ -186,13 +180,14 @@ class ndGoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
         const ndKeyFrame saveKeyFrame(m_keyFrame);
         
         // save the keyframe
-        ImGui::SliderFloat("x", &m_keyFrame.m_x, -m_bounds.m_x, m_bounds.m_x);
-        ImGui::SliderFloat("y", &m_keyFrame.m_y, 0.0f, m_bounds.m_y);
-        ImGui::SliderFloat("z", &m_keyFrame.m_z, -m_bounds.m_z, m_bounds.m_z);
+        const ndIk6DofEffector::ndLimits* bounds = m_effector->GetLimits();
+        ImGui::SliderFloat("x", &m_keyFrame.m_x, bounds[0].m_min, bounds[0].m_max);
+        ImGui::SliderFloat("y", &m_keyFrame.m_y, bounds[1].m_min, bounds[1].m_max);
+        ImGui::SliderFloat("z", &m_keyFrame.m_z, bounds[2].m_min, bounds[2].m_max);
 
-        ImGui::SliderFloat("pitch", &m_keyFrame.m_pitch, -m_bounds.m_pitch, m_bounds.m_pitch);
-        ImGui::SliderFloat("yaw", &m_keyFrame.m_yaw, -m_bounds.m_yaw, m_bounds.m_yaw);
-        ImGui::SliderFloat("roll", &m_keyFrame.m_roll, -m_bounds.m_roll, m_bounds.m_roll);
+        ImGui::SliderFloat("pitch", &m_keyFrame.m_pitch, bounds[3].m_min, bounds[3].m_max);
+        ImGui::SliderFloat("yaw", &m_keyFrame.m_yaw, bounds[4].m_min, bounds[4].m_max);
+        ImGui::SliderFloat("roll", &m_keyFrame.m_roll, bounds[5].m_min, bounds[5].m_max);
 
         if (m_effector)
         {
@@ -215,7 +210,6 @@ class ndGoughStewartPlatformUI : public ndDemoEntityManager::ndDemoUIpanel
         }
     }
 
-    ndKeyFrame m_bounds;
     ndKeyFrame m_keyFrame;
     ndList<ndJointSlider*> m_limits;
     ndWeakPtr<ndIk6DofEffector> m_effector;
@@ -249,8 +243,15 @@ static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, c
 
     // bind application data
     const ndMesh* const rootMesh = *loader.m_mesh;
-    auto BindApplicationData = [scene, articulation, rootMesh, &sceneMesh](ndModelArticulation::ndNode* const node)
+
+    ndIk6DofEffector* effector = nullptr;
+    auto BindApplicationData = [&](ndModelArticulation::ndNode* const node)
     {
+        if (node->m_joint && node->m_joint->IsType(ndIk6DofEffector::StaticClassName()))
+        {
+            effector = static_cast<ndIk6DofEffector*>(*node->m_joint);
+        }
+    
         if (!articulation->IsCloseLoop(node))
         {
             const ndMesh* const meshNode = rootMesh->FindByClosestMatch(node->m_name);
@@ -288,8 +289,9 @@ static ndSharedPtr<ndModel> LoadAndBindModel(ndDemoEntityManager* const scene, c
         }
     };
     articulation->NodeIterator(BindApplicationData);
+    ndAssert(effector);
 
-    ndSharedPtr<ndModelNotify> controller(new ndGoughStewartPlatform(articulation, rootMesh));
+    ndSharedPtr<ndModelNotify> controller(new ndGoughStewartPlatform(articulation, effector));
     model->SetNotifyCallback(controller);
 
 	return model;

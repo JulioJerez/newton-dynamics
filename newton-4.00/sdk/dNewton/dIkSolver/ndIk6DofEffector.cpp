@@ -120,6 +120,19 @@ void ndIk6DofEffector::SetOffsetMatrix(const ndMatrix& matrix)
 //	return matrix;
 //}
 
+const ndIk6DofEffector::ndLimits* ndIk6DofEffector::GetLimits() const
+{
+	return m_limits;
+}
+
+void ndIk6DofEffector::SetLimits(ndLimits* const limits)
+{
+	for (ndInt32 i = 0; i < 6; ++i)
+	{
+		m_limits[i] = limits[i];
+	}
+}
+
 ndMatrix ndIk6DofEffector::CalculateGlobalBaseMatrix1() const
 {
 	return ndJointBilateralConstraint::CalculateGlobalMatrix1();

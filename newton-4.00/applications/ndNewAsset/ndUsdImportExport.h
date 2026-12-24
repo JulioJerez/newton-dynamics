@@ -63,7 +63,9 @@ class ndUsdImportExport : public ndRenderMeshLoader
 	void WriteJointPropertiesHinge(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
 	void WriteJointPropertiesSlider(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
 	void WriteJointPropertiesFix6dof(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
-	void WriteJointTrasnform(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointPropertiesDoubleHinge(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointProperties6DofEffector(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
+	void WriteJointTransform(const ndMesh* const node0, const ndMesh* const node1, const ndMeshJoint* const joint, const ndString& indent);
 
 	void BuildCollingPairs();
 	ndString GetJointUniqueName(const ndMeshJoint* const joint);

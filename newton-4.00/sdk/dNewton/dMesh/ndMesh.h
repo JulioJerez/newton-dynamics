@@ -129,8 +129,8 @@ class ndMesh : public ndClassAlloc
 	D_NEWTON_API ndMatrix GetBasePoseMatrix() const;
 	D_NEWTON_API void SetBasePoseMatrix(const ndMatrix& matrix);
 
-	D_NEWTON_API void AddChild(const ndSharedPtr<ndMesh>& child);
 	D_NEWTON_API void RemoveChild(const ndSharedPtr<ndMesh>& child);
+	D_NEWTON_API void AddChild(const ndSharedPtr<ndMesh>& child, bool first = false);
 
 	D_NEWTON_API ndMesh* GetParent();
 	D_NEWTON_API const ndMesh* GetParent() const;
@@ -248,6 +248,7 @@ class ndMesh : public ndClassAlloc
 
 	protected:
 	ndMatrix CalculateLocalMatrix(ndVector& size) const;
+	void ApplyGeometryTransform(const ndMatrix& matrix);
 
 	ndMatrix m_matrix;
 	ndMatrix m_basePoseMatrix;

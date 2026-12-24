@@ -185,10 +185,16 @@ void xmlSaveParam(nd::TiXmlElement* const rootNode, const char* const name, cons
 	nd::TiXmlElement* const node = new nd::TiXmlElement(name);
 	rootNode->LinkEndChild(node);
 
+	ndVector scaleGeo;
+	ndMatrix axisGeo;
+	ndMatrix orthoMatrixGeo;
+	value.PolarDecomposition(orthoMatrixGeo, scaleGeo, axisGeo);
+
 	ndVector euler1;
-	ndVector euler0 (value.CalcPitchYawRoll(euler1));
+	ndVector euler0(orthoMatrixGeo.CalcPitchYawRoll(euler1));
 	euler0 = euler0.Scale(ndRadToDegree);
 
+	xmlSaveParam(node, "scale", scaleGeo);
 	xmlSaveParam(node, "posit", value.m_posit);
 	xmlSaveParam(node, "angles", euler0);
 }
@@ -418,9 +424,20 @@ ndMatrix xmlGetMatrix(const nd::TiXmlNode* const rootNode, const char* const nam
 	const nd::TiXmlElement* const element = static_cast<const nd::TiXmlElement*>(rootNode->FirstChild(name));
 	ndAssert(element);
 
+	ndVector scale(ndVector::m_one);
+	if (xmlHasParam(element, "scale"))
+	{
+		scale = (xmlGetVector3(element, "scale"));
+	}
+
+	ndMatrix scaleMatrix(ndGetIdentityMatrix());
+	scaleMatrix[0][0] = scale[0];
+	scaleMatrix[1][1] = scale[1];
+	scaleMatrix[2][2] = scale[2];
+
 	ndVector posit(xmlGetVector3(element, "posit"));
 	ndVector euler(xmlGetVector3(element, "angles"));
-	ndMatrix matrix(ndPitchMatrix(euler.m_x * ndDegreeToRad) * ndYawMatrix(euler.m_y * ndDegreeToRad) * ndRollMatrix(euler.m_z * ndDegreeToRad));
+	ndMatrix matrix(scaleMatrix * ndPitchMatrix(euler.m_x * ndDegreeToRad) * ndYawMatrix(euler.m_y * ndDegreeToRad) * ndRollMatrix(euler.m_z * ndDegreeToRad));
 
 	matrix.m_posit = posit;
 	matrix.m_posit.m_w = ndFloat32(1.0f);
@@ -548,5 +565,4 @@ D_TINY_API bool xmlHasParam(const nd::TiXmlNode* const rootNode, const char* con
 	const nd::TiXmlElement* const element = static_cast<const nd::TiXmlElement*>(rootNode->FirstChild(name));
 	return element ? true : false;
 }
-
 

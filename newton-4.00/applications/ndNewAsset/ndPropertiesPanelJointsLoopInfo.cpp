@@ -1311,6 +1311,31 @@ void ndAssetEditor::EditIk6DofEffectorLoopJoint(ndSharedPtr<ndMeshLoopJoint>& lo
 			m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
 		}
 	}
+
+	{
+		// show the limits
+		ImGui::SeparatorText("limits ");
+		for (ndInt32 i = 0; i < 6; ++i)
+		{
+			char label[256];
+			snprintf(label, sizeof(label) - 1, "min_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
+			ndReal value = joint->m_limits[i].m_min;
+			if (ImGui::InputFloat(label, &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+				joint->m_limits[i].m_min = ndMin (value, ndReal (0.0f));
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			}
+			snprintf(label, sizeof(label) - 1, "max_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
+			value = joint->m_limits[i].m_max;
+			if (ImGui::InputFloat(label, &value, 0.0f, 0.0f, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))
+			{
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+				joint->m_limits[i].m_max = ndMax(value, ndReal(0.0f));
+				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoLoopJoint(this)));
+			}
+		}
+	}
 }
 
 

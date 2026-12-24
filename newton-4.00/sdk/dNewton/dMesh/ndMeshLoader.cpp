@@ -168,8 +168,8 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 			parameters.m_box.m_x = size.m_x;
 			parameters.m_box.m_y = size.m_y;
 			parameters.m_box.m_z = size.m_z;
-			ndShapeInstance box (ndSharedPtr<ndShape>(new ndShapeBox(parameters.m_box.m_x, parameters.m_box.m_y, parameters.m_box.m_z)));
-			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
+			ndShapeInstance instance(ndSharedPtr<ndShape>(new ndShapeBox(parameters.m_box.m_x, parameters.m_box.m_y, parameters.m_box.m_z)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(instance));
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
@@ -180,12 +180,46 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 			ndMesh::ndPrimitveTypeParameters parameters;
 			ndReal radios = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio");
 			parameters.m_sphere.m_radius = radios;
-			ndShapeInstance box(ndSharedPtr<ndShape>(new ndShapeSphere(radios)));
-			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(box));
+			ndShapeInstance instance(ndSharedPtr<ndShape>(new ndShapeSphere(radios)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(instance));
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
 			mesh->SetGeometryPrimitiveType(ndMesh::m_sphere);
+		}
+		else if (!strcmp(nodePrimitiveType, "capsule"))
+		{
+			ndMesh::ndPrimitveTypeParameters parameters;
+			ndReal radio0 = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio0");
+			ndReal radio1 = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio1");
+			ndReal height = xmlGetRealAttribute(xmlNodePrimitiveType, "size_height");
+			parameters.m_capsule.m_radio0 = radio0;
+			parameters.m_capsule.m_radio0 = radio1;
+			parameters.m_capsule.m_height = height;
+
+			ndShapeInstance instance(ndSharedPtr<ndShape>(new ndShapeCapsule(radio0, radio0, height)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(instance));
+
+			mesh->SetGeometry(geometry);
+			mesh->SetPrimitiveTypeParameters(parameters);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_capsule);
+		}
+		else if (!strcmp(nodePrimitiveType, "cylinder"))
+		{
+			ndMesh::ndPrimitveTypeParameters parameters;
+			ndReal radio0 = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio0");
+			ndReal radio1 = xmlGetRealAttribute(xmlNodePrimitiveType, "size_radio1");
+			ndReal height = xmlGetRealAttribute(xmlNodePrimitiveType, "size_height");
+			parameters.m_cylinder.m_radio0 = radio0;
+			parameters.m_cylinder.m_radio0 = radio1;
+			parameters.m_cylinder.m_height = height;
+
+			ndShapeInstance instance(ndSharedPtr<ndShape>(new ndShapeCylinder(radio0, radio0, height)));
+			ndSharedPtr<ndMeshEffect> geometry(new ndMeshEffect(instance));
+
+			mesh->SetGeometry(geometry);
+			mesh->SetPrimitiveTypeParameters(parameters);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_cylinder);
 		}
 		else if (!strcmp(nodePrimitiveType, "convexHull"))
 		{
@@ -437,6 +471,23 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius);
 				break;
 			}
+
+			case ndMesh::m_capsule:
+			{
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio0);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio1);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_height", entry.m_meshNode->m_primitiveParameters.m_capsule.m_height);
+				break;
+			}
+
+			case ndMesh::m_cylinder:
+			{
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio0);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio1);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_height", entry.m_meshNode->m_primitiveParameters.m_cylinder.m_height);
+				break;
+			}
+
 			case ndMesh::m_convexHull:
 			case ndMesh::m_polygonalMesh:
 			{

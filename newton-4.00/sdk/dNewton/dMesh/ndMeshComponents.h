@@ -24,6 +24,7 @@
 
 #include "ndNewtonStdafx.h"
 
+#include "ndIk6DofEffector.h"
 #include "ndMultiBodyVehicleMotor.h"
 #include "ndMultiBodyVehicleGearBox.h"
 
@@ -381,33 +382,6 @@ class ndMeshJointVehicleGearBox : public ndMeshJoint
 	ndMultiBodyVehicleGearBox::ndGearBox m_gearBox;
 };
 
-class ndMeshJointIk6DofEffector : public ndMeshJoint
-{
-	public:
-	D_CLASS_REFLECTION(ndMeshJointIk6DofEffector, ndMeshJoint)
-	D_NEWTON_API ndMeshJointIk6DofEffector(const ndMesh* const owner);
-	D_NEWTON_API ndMeshJointIk6DofEffector(const ndMesh* const owner, const ndJointBilateralConstraint* const joint);
-
-	D_NEWTON_API ndMeshJointIk6DofEffector(const ndMeshJointIk6DofEffector& other);
-	D_NEWTON_API virtual ndMeshJoint* Duplicate() const override;
-	D_NEWTON_API virtual bool operator==(const ndMeshJoint& other) const override;
-
-	D_NEWTON_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
-	D_NEWTON_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
-	D_NEWTON_API virtual ndJointBilateralConstraint* CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const override;
-
-	ndFloat32 m_angularSpring;
-	ndFloat32 m_angularDamper;
-	ndFloat32 m_angularMaxTorque;
-	ndFloat32 m_angularRegularizer;
-
-	ndFloat32 m_linearSpring;
-	ndFloat32 m_linearDamper;
-	ndFloat32 m_linearMaxForce;
-	ndFloat32 m_linearRegularizer;
-	ndInt32 m_rotationEnabled;
-};
-
 class ndMeshJointIkSwivelPositionEffector : public ndMeshJoint
 {
 	public:
@@ -438,6 +412,36 @@ class ndMeshJointIkSwivelPositionEffector : public ndMeshJoint
 	ndFloat32 m_maxWorkSpaceRadio;
 	ndInt32 m_rotationOrder;
 	bool m_enableSwivelControl;
+};
+
+class ndMeshJointIk6DofEffector : public ndMeshJoint
+{
+	public:
+	D_CLASS_REFLECTION(ndMeshJointIk6DofEffector, ndMeshJoint)
+	D_NEWTON_API ndMeshJointIk6DofEffector(const ndMesh* const owner);
+	D_NEWTON_API ndMeshJointIk6DofEffector(const ndMesh* const owner, const ndJointBilateralConstraint* const joint);
+
+	D_NEWTON_API ndMeshJointIk6DofEffector(const ndMeshJointIk6DofEffector& other);
+	D_NEWTON_API virtual ndMeshJoint* Duplicate() const override;
+	D_NEWTON_API virtual bool operator==(const ndMeshJoint& other) const override;
+
+	D_NEWTON_API virtual void SerializeToXml(nd::TiXmlElement* const parent) const override;
+	D_NEWTON_API virtual void DeserializeFromXml(const nd::TiXmlElement* const parent) override;
+	D_NEWTON_API virtual ndJointBilateralConstraint* CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const override;
+
+	ndFloat32 m_angularSpring;
+	ndFloat32 m_angularDamper;
+	ndFloat32 m_angularMaxTorque;
+	ndFloat32 m_angularRegularizer;
+
+	ndFloat32 m_linearSpring;
+	ndFloat32 m_linearDamper;
+	ndFloat32 m_linearMaxForce;
+	ndFloat32 m_linearRegularizer;
+	ndInt32 m_rotationEnabled;
+
+	ndIk6DofEffector::ndLimits m_limits[6];
+	D_NEWTON_API static const char* m_dofLabel[];
 };
 
 #endif

@@ -56,6 +56,7 @@ class ndDebugDisplayRenderPass : public ndRenderPassDebug
 
 	void DrawFrame(const ndMatrix& matrix);
 	void DrawLine(const ndVector& p0, const ndVector& p1, const ndVector& color);
+	void DrawPoint(const ndVector& point, const ndVector& color, ndFloat32 sickness);
 
 	void DrawBone(const ndMesh* const boneNode);
 	void DrawSelectedBone(const ndMesh* const boneNode);

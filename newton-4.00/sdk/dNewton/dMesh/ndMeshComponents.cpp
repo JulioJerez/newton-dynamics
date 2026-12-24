@@ -43,6 +43,8 @@
 #include "ndMultiBodyVehicleDifferential.h"
 #include "ndMultiBodyVehicleDifferentialAxle.h"
 
+const char* ndMeshJointIk6DofEffector::m_dofLabel[] = { "x", "y", "z", "pitch", "yaw", "roll" };
+
 ndMeshBodyDynamic::ndMeshBodyDynamic(const ndMesh* const owner)
 	:ndMeshBodyKinematic(owner)
 	,m_intrinsicDamping(ndVector::m_zero)
@@ -1611,6 +1613,7 @@ ndMeshJointIk6DofEffector::ndMeshJointIk6DofEffector(const ndMesh* const owner, 
 	ndAssert(joint->IsType(ndIk6DofEffector::StaticClassName()));
 	const ndIk6DofEffector* const effector = static_cast<const ndIk6DofEffector*>(joint);
 
+	ndAssert(0);
 	m_angularMaxTorque = effector->GetMaxTorque();
 	effector->GetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
 
@@ -1679,6 +1682,16 @@ void ndMeshJointIk6DofEffector::SerializeToXml(nd::TiXmlElement* const parent) c
 	xmlSaveParam(parent, "linearDamper", m_linearDamper);
 	xmlSaveParam(parent, "linearMaxForce", m_linearMaxForce);
 	xmlSaveParam(parent, "linearRegularizer", m_linearRegularizer);
+
+	for (ndInt32 i = 0; i < 6; ++i)
+	{
+		char label[256];
+		snprintf(label, sizeof(label) - 1, "min_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
+		xmlSaveParam(parent, label, m_limits[i].m_min);
+
+		snprintf(label, sizeof(label) - 1, "max_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
+		xmlSaveParam(parent, label, m_limits[i].m_max);
+	}
 }
 
 void ndMeshJointIk6DofEffector::DeserializeFromXml(const nd::TiXmlElement* const parent)
@@ -1695,6 +1708,20 @@ void ndMeshJointIk6DofEffector::DeserializeFromXml(const nd::TiXmlElement* const
 	m_linearDamper = xmlGetFloat(parent, "linearDamper");
 	m_linearMaxForce = xmlGetFloat(parent, "linearMaxForce");
 	m_linearRegularizer = xmlGetFloat(parent, "linearRegularizer");
+	
+	if (parent->FirstChild("min_x"))
+	{
+		for (ndInt32 i = 0; i < 6; ++i)
+		{
+			char label[256];
+			snprintf(label, sizeof(label) - 1, "min_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
+			m_limits[i].m_min = xmlGetFloat(parent, label);
+
+			snprintf(label, sizeof(label) - 1, "max_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
+			m_limits[i].m_max = xmlGetFloat(parent, label);
+		}
+
+	}
 }
 
 ndJointBilateralConstraint* ndMeshJointIk6DofEffector::CreateObject(ndBodyKinematic* const child, ndBodyKinematic* const parent) const
@@ -1708,6 +1735,7 @@ ndJointBilateralConstraint* ndMeshJointIk6DofEffector::CreateObject(ndBodyKinema
 	joint->SetLinearSpringDamper(m_linearRegularizer, m_linearSpring, m_linearDamper);
 	joint->SetAngularSpringDamper(m_angularRegularizer, m_angularSpring, m_angularDamper);
 	joint->EnableRotationAxis(m_rotationEnabled ? ndIk6DofEffector::m_shortestPath : ndIk6DofEffector::m_disabled);
-
+	ndMemCpy(joint->m_limits, m_limits, 6);
+	
 	return joint;
 }

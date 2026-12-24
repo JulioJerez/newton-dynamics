@@ -283,6 +283,7 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 
 				ndSharedPtr<ndRenderSceneNode> visualMesh(ndRenderMeshLoader::CreateRenderSceneMesh(*GetRenderer(), *m_mesh, GetPath().GetPath()));
 				SetVisualScene(m_mesh, visualMesh);
+				m_initCamera = false;
 
 				m_currentSelection = parent;
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
@@ -325,6 +326,7 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 
 				ndSharedPtr<ndRenderSceneNode> visualMesh(ndRenderMeshLoader::CreateRenderSceneMesh(*GetRenderer(), *m_mesh, GetPath().GetPath()));
 				SetVisualScene(m_mesh, visualMesh);
+				m_initCamera = false;
 
 				m_currentSelection = parent;
 				m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
