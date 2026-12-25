@@ -1518,8 +1518,8 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 	ndFloat32 damperConst[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 	ndFloat32 maxForce[6] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
 
-	ndFloat32 linearRegularizer = 1.0e-3f;
-	ndFloat32 angularRegularizer = 1.0e-3f;
+	ndFloat32 regularizer_x = 1.0e-3f;
+	ndFloat32 regularizer_y = 1.0e-3f;
 
 	ndString newtonJoint("");
 
@@ -1650,13 +1650,21 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 		{
 			newtonJoint = ndString(spec->property_value(slot.name_id)->as_string().c_str());
 		}
+		else if (proName.Find("newton:angularregularizerx") == 0)
+		{
+			regularizer_x = GetFloat(spec, slot.name_id);
+		}
+		else if (proName.Find("newton:angularregularizery") == 0)
+		{
+			regularizer_y = GetFloat(spec, slot.name_id);
+		}
 		else if (proName.Find("newton:linearregularizer") == 0)
 		{
-			linearRegularizer = GetFloat(spec, slot.name_id);
+			regularizer_x = GetFloat(spec, slot.name_id);
 		}
 		else if (proName.Find("newton:angularregularizer") == 0)
 		{
-			angularRegularizer = GetFloat(spec, slot.name_id);
+			regularizer_y = GetFloat(spec, slot.name_id);
 		}
 	}
 
@@ -1867,13 +1875,45 @@ bool ParcelContext::ProcessJoints(const UsdPrim& prim)
 			effector->m_linearSpring = springConst[0];
 			effector->m_linearDamper = damperConst[0];
 			effector->m_linearMaxForce = maxForce[0];
-			effector->m_linearRegularizer = linearRegularizer;
+			effector->m_linearRegularizer = regularizer_x;
 
 			effector->m_rotationEnabled = 1;
 			effector->m_angularSpring = springConst[3];
 			effector->m_angularDamper = damperConst[3];
 			effector->m_angularMaxTorque = maxForce[3];
-			effector->m_angularRegularizer = angularRegularizer;
+			effector->m_angularRegularizer = regularizer_y;
+		}
+		else if (newtonJoint == ndJointDoubleHinge::StaticClassName())
+		{
+			ndMeshJointDoubleHinge* const hinge = new ndMeshJointDoubleHinge(node0);
+			meshJoint = ndSharedPtr<ndMeshJoint>(hinge);
+			meshJoint->m_localFrame0 = frame0;
+			meshJoint->m_localFrame1 = frame1;
+
+			if (limitLow[3] < limitHigh[3])
+			{
+				hinge->m_axis0.m_limitState = true;
+				hinge->m_axis0.m_minLimit = limitLow[3];
+				hinge->m_axis0.m_maxLimit = limitHigh[3];
+			}
+			if (limitLow[4] < limitHigh[4])
+			{
+				hinge->m_axis1.m_limitState = true;
+				hinge->m_axis1.m_minLimit = limitLow[4];
+				hinge->m_axis1.m_maxLimit = limitHigh[4];
+			}
+			if ((springConst[3] > ndFloat32(0.0f)) || (damperConst[3] > ndFloat32(0.0f)))
+			{
+				hinge->m_axis0.m_springK = springConst[3];
+				hinge->m_axis0.m_damperC = damperConst[3];
+				hinge->m_axis0.m_springDamperRegularizer = regularizer_x;
+			}
+			if ((springConst[4] > ndFloat32(0.0f)) || (damperConst[4] > ndFloat32(0.0f)))
+			{
+				hinge->m_axis1.m_springK = springConst[4];
+				hinge->m_axis1.m_damperC = damperConst[4];
+				hinge->m_axis1.m_springDamperRegularizer = regularizer_y;
+			}
 		}
 		else
 		{

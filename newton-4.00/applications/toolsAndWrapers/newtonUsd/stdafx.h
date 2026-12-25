@@ -1,4 +1,4 @@
-/* Copyright (c) <2003-2018> <Newton Game Dynamics>
+/* Copyright (c) <2003-2026> <Newton Game Dynamics>
 *
 * This software is provided 'as-is', without any express or implied
 * warranty. In no event will the authors be held liable for any damages
@@ -27,7 +27,4 @@
 #include <load-usd.hh>
 
 #include <ndNewtonInc.h>
-
-
-
 
