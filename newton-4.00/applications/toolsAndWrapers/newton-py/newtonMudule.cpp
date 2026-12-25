@@ -10,18 +10,16 @@
 */
 
 #include <newtonStdafx.h>
-
+#include "pyWorld.h"
 
 namespace py = pybind11;
 
-int add(int i, int j) 
-{
-    return i + j;
-}
-
 PYBIND11_MODULE(example, m, py::mod_gil_not_used()) 
 {
-    m.doc() = "pybind11 example plugin"; // optional module docstring
+    m.doc() = "newton game dynamics 4 binding"; 
 
-    m.def("add", &add, "A function that adds two numbers");
+    py::class_<pyWorld, ndWorld>(m, "pyWorld")
+        .def(py::init<>())
+        .def("setSubSteps", &pyWorld::SetSubSteps);
+    
 }
