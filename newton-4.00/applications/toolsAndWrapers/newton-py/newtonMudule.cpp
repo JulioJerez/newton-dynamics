@@ -14,12 +14,15 @@
 
 namespace py = pybind11;
 
-PYBIND11_MODULE(example, m, py::mod_gil_not_used()) 
+PYBIND11_MODULE(newtonPy, m, py::mod_gil_not_used())
 {
-    m.doc() = "newton game dynamics 4 binding"; 
+    m.doc() = "newton game dynamics 4 binding";
 
+    // 1. Register the base class first
+    py::class_<ndWorld>(m, "ndWorld")
+        .def("setSubSteps", &ndWorld::SetSubSteps);
+
+    // 2. Now pybind11 knows about ndWorld when registering pyWorld
     py::class_<pyWorld, ndWorld>(m, "pyWorld")
-        .def(py::init<>())
-        .def("setSubSteps", &pyWorld::SetSubSteps);
-    
+        .def(py::init<>());
 }

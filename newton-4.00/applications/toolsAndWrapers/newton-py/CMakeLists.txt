@@ -12,12 +12,11 @@ cmake_minimum_required(VERSION 3.10.0 FATAL_ERROR)
 
 set (projectName "newtonPy")
 project(${projectName})
+set (CMAKE_CXX_STANDARD 17)
 
 message (${projectName})
 
-#set (wrapper "${PROJECT_BINARY_DIR}")
-#set (swigScript "${CMAKE_SOURCE_DIR}")
-#execute_process(COMMAND ${swig} -c++ -python ${swigScript}/newton.i)
+set (wrapper "${PROJECT_BINARY_DIR}")
 
 # source and header files
 file(GLOB CPP_SOURCE 
@@ -36,29 +35,23 @@ include_directories(.)
 include_directories(install/source)
 include_directories(pybind11/include)
 
-message ("$ENV{Python}/Include")
 link_directories("$ENV{Python}/Libs")
 include_directories("$ENV{Python}/Include")
 
+# I do not see this command in cmake, using add library
+#pybind11_add_module(${projectName} MODULE | SHARED ${CPP_SOURCE})
 add_library(${projectName} SHARED ${CPP_SOURCE})
-
-set (pySrc "${CMAKE_CURRENT_SOURCE_DIR}")
-list(APPEND PY_SOURCE *.py)
 
 if (MSVC OR MINGW)
   set (pySuffix ".pyd")
 else()
   set (pySuffix ".so")
 endif()
+set_target_properties(${projectName} PROPERTIES PREFIX "" SUFFIX ${pySuffix})
 
-#foreach(file IN LISTS PY_SOURCE)
-#	message ("copy ${pySrc}/${file} to ${wrapper}/${projectName}/${file}")
-#	add_custom_command(
-#	TARGET ${projectName} POST_BUILD COMMAND ${CMAKE_COMMAND}
-#	ARGS -E copy ${pySrc}/${file} ${wrapper}/${projectName}/${file})
-#endforeach()
+add_subdirectory(tests)
 
+message ("${CMAKE_CURRENT_SOURCE_DIR}/tests/$<TARGET_FILE_NAME:${projectName}>")
 add_custom_command(
-	TARGET ${projectName} POST_BUILD COMMAND ${CMAKE_COMMAND}
-	ARGS -E copy $<TARGET_FILE:${projectName}> ${wrapper}/${projectName}/${projectName}${CMAKE_DEBUG_POSTFIX}${pySuffix})
-
+    TARGET ${projectName} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<TARGET_FILE:${projectName}>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/${projectName}${pySuffix}")

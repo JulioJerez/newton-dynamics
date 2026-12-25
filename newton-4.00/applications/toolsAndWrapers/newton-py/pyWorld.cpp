@@ -12,14 +12,6 @@
 #include <newtonStdafx.h>
 
 #include "pyWorld.h"
-//#include "ndSoundManager.h"
-//#include "ndDemoCameraNode.h"
-//#include "ndContactCallback.h"
-//#include "ndDemoEntityNotify.h"
-//#include "ndDemoEntityManager.h"
-//#include "ndGameControllerInputs.h"
-//#include "ndDebugDisplayRenderPass.h"
-//#include "ndArchimedesBuoyancyVolume.h"
 
 #if 0
 #define MAX_PHYSICS_STEPS			1
@@ -465,6 +457,7 @@ void pyWorld::AdvanceTime(ndFloat32 timestep)
 }
 
 #endif
+
 
 pyWorld::pyWorld()
 	:ndWorld()
