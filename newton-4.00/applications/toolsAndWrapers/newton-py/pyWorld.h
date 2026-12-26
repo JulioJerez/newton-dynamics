@@ -140,6 +140,7 @@ class pyWorld: public ndWorld
 	public:
 	pyWorld();
 
+	void Update(ndFloat32 timestep) override;
 };
 
 #endif

@@ -97,6 +97,7 @@ PYBIND11_MODULE(newtonPy, m, py::mod_gil_not_used())
 
     // 2. Now pybind11 knows about ndWorld when registering pyWorld
     py::class_<pyWorld, ndWorld>(m, "pyWorld")
-        .def(py::init<>());
+        .def(py::init<>())
+        .def("update", &ndWorld::Update);
 
 }

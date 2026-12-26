@@ -458,22 +458,25 @@ void pyWorld::AdvanceTime(ndFloat32 timestep)
 
 #endif
 
-
 pyWorld::pyWorld()
 	:ndWorld()
-	//,m_manager(manager)
-	//,m_timeAccumulator(0.0f)
-	//,m_deadBodies()
-	//,m_deadJoints()
-	//,m_deadModels()
-	//,m_deadEntities()
-	//,m_updateMode(false)
-	//,m_acceleratedUpdate(false)
 {
-	//ClearCache();
+	ClearCache();
+	SetSubSteps(2);
+	//SetThreadsCount(4);
+	SetSolverIterations(6);
+	SelectSolver(ndWorld::ndSimd8Solver);
+
 	//m_deadBodies.m_owner = this;
 	//m_deadJoints.m_owner = this;
 	//m_deadModels.m_owner = this;
 	//m_deadEntities.m_owner = this;
 	//SetContactNotify(ndSharedPtr<ndContactNotify>(new ndDemoContactCallback(GetScene())));
 }
+
+void pyWorld::Update(ndFloat32 timestep)
+{
+	ndWorld::Update(timestep);
+	Sync();
+}
+
