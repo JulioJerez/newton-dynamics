@@ -31,6 +31,7 @@ sphere = newtonPy.ShapeInstance(newtonPy.ShapeSphere(0.5))
 ball.set_collision(sphere)
 ball.set_position(0, 5, 0)
 ball.set_mass_matrix(10, sphere)
+ball.set_notification(newtonPy.BodyNotify())
 world.add_body(ball)
 
 for step in range(500):

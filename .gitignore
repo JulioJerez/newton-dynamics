@@ -58,6 +58,7 @@ bld/
 *.res
 *.ipa
 *.pyc
+*.pyd
 *.libs
 *.user
 *.tlog

@@ -11,6 +11,7 @@
 
 #include <newtonStdafx.h>
 #include "pyWorld.h"
+#include "pyBodyNotify.h"
 
 namespace py = pybind11;
 
@@ -60,7 +61,25 @@ PYBIND11_MODULE(newtonPy, m, py::mod_gil_not_used())
     // *****************************
     // rigid body body interface
     // 
-    py::class_<ndBody, ndSharedPtr<ndBody>>(m, "BodyBase");
+    py::class_<ndBodyNotify, ndSharedPtr<ndBodyNotify>>(m, "BodyNotifyBase");
+
+    py::class_<pyBodyNotify, ndBodyNotify, ndSharedPtr<pyBodyNotify>>(m, "BodyNotify")
+        // Default gravity (0.0, -9.8, 0.0)
+        .def(py::init([]() 
+        {
+            return ndSharedPtr<pyBodyNotify>(new pyBodyNotify(ndVector(ndFloat32(0.0f), ndFloat32(-9.8f), ndFloat32(0.0f), ndFloat32(0.0f))));
+        }))
+        // Custom gravity passed as 3 floats (x, y, z)
+        .def(py::init([](ndFloat32 x, ndFloat32 y, ndFloat32 z) 
+        {
+            return ndSharedPtr<pyBodyNotify>(new pyBodyNotify(ndVector(x, y, z, ndFloat32(0.0f))));
+        }), py::arg("x"), py::arg("y"), py::arg("z"));
+
+    // *****************************
+    // rigid body body interface
+    // 
+    py::class_<ndBody, ndSharedPtr<ndBody>>(m, "BodyBase")
+        .def("set_notification", &ndBody::SetNotifyCallback, py::arg("body_notification"));
 
     py::class_<ndBodyKinematic, ndBody, ndSharedPtr<ndBodyKinematic>>(m, "KinematicRigidBody")
         .def(py::init<>())
@@ -81,18 +100,26 @@ PYBIND11_MODULE(newtonPy, m, py::mod_gil_not_used())
             const ndVector p(self.GetMatrix().m_posit);
             return py::make_tuple(p.m_x, p.m_y, p.m_z);
         })
+        .def("set_rotation", [](ndBodyKinematic& self, ndFloat32 pitch, ndFloat32 yaw, ndFloat32 roll)
+        {
+            ndMatrix m(ndPitchMatrix(pitch * ndDegreeToRad) * ndYawMatrix(yaw * ndDegreeToRad) * ndRollMatrix(roll * ndDegreeToRad));
+            m.m_posit = self.GetMatrix().m_posit;
+            self.SetMatrix(m);
+        }, py::arg("pitch_in_degrees"), py::arg("yaw_in_degrees"), py::arg("roll_in_degrees"))
+        .def("get_rotation", [](const ndBodyKinematic& self)
+        {
+            ndVector euler0;
+            ndVector euler1(self.GetMatrix().CalcPitchYawRoll(euler0).Scale (ndRadToDegree));
+            return py::make_tuple(euler1.m_x, euler1.m_y, euler1.m_z);
+        })
         .def("set_collision", &ndBodyKinematic::SetCollisionShape, py::arg("shape_instance"));
 
     // Factory constructor returning ndSharedPtr<ndBodyDynamic>
     py::class_<ndBodyDynamic, ndBodyKinematic, ndSharedPtr<ndBodyDynamic>>(m, "RigidBody")
-        .def(py::init([]() 
+        .def(py::init([]()
         {
             return ndSharedPtr<ndBodyDynamic>(new ndBodyDynamic());
-        }))
-        .def("SetMassMatrix", [](ndBodyDynamic& self, ndFloat32 mass, const ndShapeInstance& shape) 
-        {
-            self.SetMassMatrix(mass, shape);
-        });
+        }));
 
     // *****************************
     // work body interface
