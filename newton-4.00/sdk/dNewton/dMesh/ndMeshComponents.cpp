@@ -1715,10 +1715,10 @@ void ndMeshJointIk6DofEffector::DeserializeFromXml(const nd::TiXmlElement* const
 		{
 			char label[256];
 			snprintf(label, sizeof(label) - 1, "min_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
-			m_limits[i].m_min = xmlGetFloat(parent, label);
+			m_limits[i].m_min = ndReal (xmlGetFloat(parent, label));
 
 			snprintf(label, sizeof(label) - 1, "max_%s", ndMeshJointIk6DofEffector::m_dofLabel[i]);
-			m_limits[i].m_max = xmlGetFloat(parent, label);
+			m_limits[i].m_max = ndReal (xmlGetFloat(parent, label));
 		}
 
 	}

@@ -181,16 +181,16 @@ void ndVehicleUnderSteerGradient::Execute()
 				ndFloat32 h = 0.5f * high / (m_dradientK * underSteerLimit * underSteerLimit);
 				for (ndInt32 i = 1; i < steps; ++i)
 				{
-					ndReal x00 = dx * ndReal(i - 1);
-					ndReal x01 = dx * ndReal(i - 0);
+					ndReal x00 = ndReal(dx) * ndReal(i - 1);
+					ndReal x01 = ndReal(dx) * ndReal(i - 0);
 
-					ndReal v0 = ndReal(i - 1) * deltaSpeed;
-					ndReal v1 = ndReal(i - 0) * deltaSpeed;
-					ndReal y00 = y + h * m_dradientK * v0 * v0;
-					ndReal y01 = y + h * m_dradientK * v1 * v1;
+					ndReal v0 = ndReal(i - 1) * ndReal(deltaSpeed);
+					ndReal v1 = ndReal(i - 0) * ndReal(deltaSpeed);
+					ndReal y00 = ndReal(y + h * m_dradientK * v0 * v0);
+					ndReal y01 = ndReal(y + h * m_dradientK * v1 * v1);
 
-					const ImVec2 q0(x + x00, y00);
-					const ImVec2 q1(x + x01, y01);
+					const ImVec2 q0(ndReal(x + x00), ndReal(y00));
+					const ImVec2 q1(ndReal(x + x01), ndReal(y01));
 					drawList->AddLine(q0, q1, yellow, 1.0f);
 				}
 			}
@@ -200,16 +200,16 @@ void ndVehicleUnderSteerGradient::Execute()
 				ndFloat32 h = -0.5f * high / (m_dradientK * underSteerLimit * underSteerLimit);
 				for (ndInt32 i = 1; i < steps; ++i)
 				{
-					ndReal x00 = dx * ndReal(i - 1);
-					ndReal x01 = dx * ndReal(i - 0);
+					ndReal x00 = ndReal(dx) * ndReal(i - 1);
+					ndReal x01 = ndReal(dx) * ndReal(i - 0);
 
-					ndReal v0 = ndReal(i - 1) * deltaSpeed;
-					ndReal v1 = ndReal(i - 0) * deltaSpeed;
-					ndReal y00 = y + h * m_dradientK * v0 * v0;
-					ndReal y01 = y + h * m_dradientK * v1 * v1;
+					ndReal v0 = ndReal(i - 1) * ndReal(deltaSpeed);
+					ndReal v1 = ndReal(i - 0) * ndReal(deltaSpeed);
+					ndReal y00 = ndReal(y + h * m_dradientK * v0 * v0);
+					ndReal y01 = ndReal(y + h * m_dradientK * v1 * v1);
 
-					const ImVec2 q0(x + x00, y00);
-					const ImVec2 q1(x + x01, y01);
+					const ImVec2 q0(ndReal(x + x00), ndReal(y00));
+					const ImVec2 q1(ndReal(x + x01), ndReal(y01));
 					drawList->AddLine(q0, q1, yellow, 1.0f);
 				}
 			}

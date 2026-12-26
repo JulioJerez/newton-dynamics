@@ -468,23 +468,23 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 
 			case ndMesh::m_sphere:
 			{
-				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", ndReal(entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius));
 				break;
 			}
 
 			case ndMesh::m_capsule:
 			{
-				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio0);
-				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio1);
-				xmlSaveAttribute(xmlNodePrimitveType, "size_height", entry.m_meshNode->m_primitiveParameters.m_capsule.m_height);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", ndReal(entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio0));
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", ndReal(entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio1));
+				xmlSaveAttribute(xmlNodePrimitveType, "size_height", ndReal(entry.m_meshNode->m_primitiveParameters.m_capsule.m_height));
 				break;
 			}
 
 			case ndMesh::m_cylinder:
 			{
-				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio0);
-				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio1);
-				xmlSaveAttribute(xmlNodePrimitveType, "size_height", entry.m_meshNode->m_primitiveParameters.m_cylinder.m_height);
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", ndReal(entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio0));
+				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", ndReal(entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio1));
+				xmlSaveAttribute(xmlNodePrimitveType, "size_height", ndReal(entry.m_meshNode->m_primitiveParameters.m_cylinder.m_height));
 				break;
 			}
 

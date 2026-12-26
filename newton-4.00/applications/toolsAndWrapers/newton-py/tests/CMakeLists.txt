@@ -10,6 +10,7 @@
 
 cmake_minimum_required(VERSION 3.10.0 FATAL_ERROR)
 
+##set (wrapper "${PROJECT_BINARY_DIR}")
 ##foreach(file IN LISTS PY_SOURCE)
 ##	message ("copy ${pySrc}/${file} to ${wrapper}/${projectName}/${file}")
 ##	add_custom_command(

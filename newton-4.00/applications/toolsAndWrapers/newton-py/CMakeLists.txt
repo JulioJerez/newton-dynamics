@@ -10,13 +10,17 @@
 
 cmake_minimum_required(VERSION 3.10.0 FATAL_ERROR)
 
+option("NEWTON_SINGLE_PRECISION" "generate single precision" OFF)
+
 set (projectName "newtonPy")
 project(${projectName})
 set (CMAKE_CXX_STANDARD 17)
 
 message (${projectName})
 
-set (wrapper "${PROJECT_BINARY_DIR}")
+if(NOT NEWTON_SINGLE_PRECISION)
+	add_definitions(-DD_NEWTON_USE_DOUBLE)
+endif()
 
 # source and header files
 file(GLOB CPP_SOURCE 

@@ -12,22 +12,32 @@ import time
 import newtonPy
 
 # Instantiate and initalize the world
-world = newtonPy.pyWorld()
-#world.setSubSteps (2)
-#world.setThreadsCount(4)
-#world.setSolverIterations (6)
-#world.selectSolver(newtonPy.ndSimd8Solver)
+world = newtonPy.World()
+world.set_sub_steps (2)
+world.set_threads_count(4)
+world.set_solver_iterations (6)
+world.select_solver(newtonPy.SIMD8_SOLVER)
+print("World created:", world)
 
+# add a static box to represent the floor
+floor = newtonPy.RigidBody()
+box = newtonPy.ShapeInstance(newtonPy.ShapeBox(100.0, 1.0, 100.0))
+floor.set_collision(box);
+world.add_body(floor)
 
-#box = newtonPy.ndShapeBox(1.0, 1.0, 1.0)
-#shape_instance = newtonPy.ndShapeInstance(box)
-
+# add a dynamics sphere on top to fall on the floor
+ball = newtonPy.RigidBody()
+sphere = newtonPy.ShapeInstance(newtonPy.ShapeSphere(0.5))
+ball.set_collision(sphere)
+ball.set_position(0, 5, 0)
+ball.set_mass_matrix(10, sphere)
+world.add_body(ball)
 
 for step in range(500):
     world.update (1.0/60.0)
+    x, y, z = ball.get_position()
+    print (x, y, z)
 
-
-print("World created:", world)
 time.sleep(5)
 
 
