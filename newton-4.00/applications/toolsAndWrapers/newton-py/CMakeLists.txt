@@ -38,8 +38,6 @@ include_directories(pybind11/include)
 link_directories("$ENV{Python}/Libs")
 include_directories("$ENV{Python}/Include")
 
-# I do not see this command in cmake, using add library
-#pybind11_add_module(${projectName} MODULE | SHARED ${CPP_SOURCE})
 add_library(${projectName} SHARED ${CPP_SOURCE})
 
 if (MSVC OR MINGW)

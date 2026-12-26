@@ -11,10 +11,21 @@
 import time
 import newtonPy
 
-# Instantiate the pyWorld object
+# Instantiate and initalize the world
 world = newtonPy.pyWorld()
+world.setSubSteps (2)
+world.setThreadsCount(4)
+world.setSolverIterations (6)
+world.selectSolver(newtonPy.ndSimd8Solver)
+
+
+
+#box = newtonPy.ndShapeBox(1.0, 1.0, 1.0)
+#shape_instance = newtonPy.ndShapeInstance(box)
+
 
 print("World created:", world)
 time.sleep(5)
+
 
 
