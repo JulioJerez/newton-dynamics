@@ -22,12 +22,14 @@ print("World created:", world)
 # add a static box to represent the floor
 floor = newtonPy.RigidBody()
 box = newtonPy.ShapeInstance(newtonPy.ShapeBox(100.0, 1.0, 100.0))
-floor.set_collision(box);
+box.set_material_id(0)
+floor.set_collision(box)
 world.add_body(floor)
 
 # add a dynamics sphere on top to fall on the floor
 ball = newtonPy.RigidBody()
 sphere = newtonPy.ShapeInstance(newtonPy.ShapeSphere(0.5))
+sphere.set_material_id(0)
 ball.set_collision(sphere)
 ball.set_position(0, 5, 0)
 ball.set_mass_matrix(10, sphere)

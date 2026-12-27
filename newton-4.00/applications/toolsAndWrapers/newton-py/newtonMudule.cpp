@@ -55,8 +55,13 @@ PYBIND11_MODULE(newtonPy, m, py::mod_gil_not_used())
     //
     py::class_<ndShapeInstance, ndSharedPtr<ndShapeInstance>>(m, "ShapeInstance")
         .def(py::init<const ndSharedPtr<ndShape>&>(), py::arg("shape"))
-        // Optional: also expose the copy constructor if needed
-        .def(py::init<const ndShapeInstance&>(), py::arg("instance"));
+        .def(py::init<const ndShapeInstance&>(), py::arg("instance"))
+        .def("set_material_id", [](ndShapeInstance& self, ndInt32 material_id)
+        {
+            ndShapeMaterial material(self.GetMaterial());
+            material.m_userId = material_id;
+            self.SetMaterial(material);
+        }, py::arg("material_id"));
 
     // *****************************
     // rigid body body interface
