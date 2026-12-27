@@ -148,6 +148,8 @@ PYBIND11_MODULE(newtonPy, m, py::mod_gil_not_used())
     // 2. Now pybind11 knows about ndWorld when registering pyWorld
     py::class_<pyWorld, ndWorld>(m, "World")
         .def(py::init<>())
-        .def("update", &ndWorld::Update, py::arg("timestep_in_seconds"));
-
+        .def("update", &pyWorld::Update, py::arg("timestep_in_seconds"))
+        .def("set_material_restitution", &pyWorld::SetMaterialRestitution, py::arg("material_id0"), py::arg("material_id1"), py::arg("restitution"))
+        .def("set_material_friction0", &pyWorld::SetMaterialFriction0, py::arg("material_id0"), py::arg("material_id1"), py::arg("static_friction"), py::arg("kinetic_friction"))
+        .def("set_material_friction1", &pyWorld::SetMaterialFriction1, py::arg("material_id0"), py::arg("material_id1"), py::arg("static_friction"), py::arg("kinetic_friction"));
 }

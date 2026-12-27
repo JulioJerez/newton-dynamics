@@ -17,6 +17,9 @@ world.set_sub_steps (2)
 world.set_threads_count(4)
 world.set_solver_iterations (6)
 world.select_solver(newtonPy.SIMD8_SOLVER)
+world.set_material_restitution (0, 0, 0.5)
+world.set_material_friction0 (0, 0, 0.8, 1.0)
+world.set_material_friction1 (0, 0, 0.8, 1.0)
 print("World created:", world)
 
 # add a static box to represent the floor
