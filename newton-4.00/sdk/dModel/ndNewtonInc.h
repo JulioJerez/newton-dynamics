@@ -23,6 +23,7 @@
 #define ND_NEWTON_INC_H_
 
 #include <ndNewton.h>
+#include <ndModelInc.h>
 
 #endif 
 
