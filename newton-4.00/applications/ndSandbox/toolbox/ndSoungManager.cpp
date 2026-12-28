@@ -258,12 +258,20 @@ class ndOpenAlSource: public ndSoundSource::Implementation
 	ALuint m_source;
 };
 
+#if defined(__clang__)
+	#pragma clang diagnostic push
+	#pragma clang diagnostic ignored "-Wglobal-constructors"
+#endif
 ndMatrix ndOpenAlManager::m_newtonToOpenAl(ndYawMatrix(ndFloat32(90.0f)* ndDegreeToRad));
+
+#if defined(__clang__)
+	#pragma clang diagnostic pop
+#endif
 
 ndOpenAlSource::ndOpenAlSource(ndSharedPtr<ndSoundManager>& owner, const char* const waveFileName)
 	:ndSoundSource::Implementation(owner, waveFileName)
 {
-	ndOpenAlManager* const manager = (ndOpenAlManager*)m_manager->m_implementation;
+	ndOpenAlManager* const manager = static_cast<ndOpenAlManager*>(m_manager->m_implementation);
 	ndTree<ALuint, ndString>::ndNode* const resource = manager->m_buffersCache.Find(waveFileName);
 	ndAssert(resource);
 	ALuint buffer = resource->GetInfo();

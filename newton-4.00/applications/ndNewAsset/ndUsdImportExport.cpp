@@ -205,27 +205,39 @@ const char* ndUsdImportExport::GetNodeType(const ndMesh* const node) const
 	ndMesh::ndGeometryPrimitiveType type = node->GetGeometryPrimitiveType();
 	switch (type)
 	{
-		case ndMesh::m_none:
+		case ndMesh::m_geo_none:
 		{
 			return "Xform";
 		}
 
-		case ndMesh::m_sphere:
+		case ndMesh::m_geo_sphere:
 		{
 			return "Sphere";
 		}
 
-		case ndMesh::m_cube:
+		case ndMesh::m_geo_cube:
 		{
 			return "Cube";
 		}
 
-		case ndMesh::m_convexHull:
-		case ndMesh::m_polygonalMesh:
+		case ndMesh::m_geo_capsule:
+		{
+			return "Capsule";
+		}
+
+		case ndMesh::m_geo_cylinder:
+		{
+			return "Cylinder";
+		}
+
+		case ndMesh::m_geo_convexHull:
+		case ndMesh::m_geo_polygonalMesh:
 		{
 			return "Mesh";
 		}
 
+		case ndMesh::m_geo_cone:
+		case ndMesh::m_geo_champheredCylinder:
 		default:
 			ndAssert(0);
 	}
@@ -250,31 +262,35 @@ void ndUsdImportExport::WriteCollsionChildNode(const ndMesh* const node, const n
 	ndMesh::ndGeometryPrimitiveType type = node->GetGeometryPrimitiveType();
 	switch (type)
 	{
-		case ndMesh::m_none:
+		case ndMesh::m_geo_none:
 		{
 			WriteXformProperties(node, indent + "   ");
 			break;
 		}
 	
-		case ndMesh::m_sphere:
+		case ndMesh::m_geo_sphere:
 		{
 			WriteSphereProperties(node, indent + "   ");
 			break;
 		}
 	
-		case ndMesh::m_cube:
+		case ndMesh::m_geo_cube:
 		{
 			WriteCubeProperties(node, indent + "   ");
 			break;
 		}
 	
-		case ndMesh::m_convexHull:
-		case ndMesh::m_polygonalMesh:
+		case ndMesh::m_geo_convexHull:
+		case ndMesh::m_geo_polygonalMesh:
 		{
 			WriteMeshProperties(node, indent + "   ");
 			break;
 		}
 	
+		case ndMesh::m_geo_cone:
+		case ndMesh::m_geo_capsule:
+		case ndMesh::m_geo_cylinder:
+		case ndMesh::m_geo_champheredCylinder:
 		default:
 			ndAssert(0);
 	}
@@ -297,7 +313,8 @@ void ndUsdImportExport::BeginMeshNode(const ndMesh* const node, const ndString& 
 	fprintf(m_file, "%s{\n", indent.GetStr());
 	WriteRigidBodyProperties(node, indent + "   ");
 
-	if (node->GetGeometryPrimitiveType() != ndMesh::m_node)
+	ndAssert(0);
+	//if (node->GetGeometryPrimitiveType() != ndMesh::m_node)
 	{
 		WriteCollsionChildNode(node, indent + "   ");
 	}
@@ -359,7 +376,7 @@ void ndUsdImportExport::WriteMassProperty(const ndMesh* const node, const ndStri
 		const ndMeshBodyDynamic* const body = static_cast<ndMeshBodyDynamic*>(const_cast<ndMeshBody*>(*node->GetRigidBody()));
 		if (body->m_invMass.m_w > ndFloat32(0.0f))
 		{
-			fprintf(m_file, "%sfloat physics:mass = %g\n", indent.GetStr(), ndFloat32 (1.0f) / body->m_invMass.m_w);
+			fprintf(m_file, "%sfloat physics:mass = %g\n", indent.GetStr(), ndFloat64 (1.0f) / ndFloat64(body->m_invMass.m_w));
 		}
 		else
 		{
@@ -373,7 +390,7 @@ void ndUsdImportExport::WriteMaterialProperty(const ndMesh* const node, const nd
 	ndSharedPtr<ndMeshEffect> geometry(node->GetGeometry());
 	ndAssert(geometry);
 	const ndMeshEffect::ndMaterial& material = geometry->GetMaterials()[0];
-	fprintf(m_file, "%scolor3f[] primvars:displayColor = [(%g, %g, %g)]\n", indent.GetStr(), material.m_diffuse.m_x, material.m_diffuse.m_y, material.m_diffuse.m_z);
+	fprintf(m_file, "%scolor3f[] primvars:displayColor = [(%g, %g, %g)]\n", indent.GetStr(), ndFloat64(material.m_diffuse.m_x), ndFloat64(material.m_diffuse.m_y), ndFloat64(material.m_diffuse.m_z));
 }
 
 void ndUsdImportExport::WriteGeomtryTransformProperty(const ndMesh* const node, const ndString& indent)
@@ -386,7 +403,7 @@ void ndUsdImportExport::WriteGeomtryTransformProperty(const ndMesh* const node, 
 	ndMesh::ndPrimitveTypeParameters parameters(node->GetPrimitiveTypeParameters());
 	switch (node->GetGeometryPrimitiveType())
 	{
-		case ndMesh::m_sphere:
+		case ndMesh::m_geo_sphere:
 		{
 			scale.m_x = parameters.m_sphere.m_radius;
 			scale.m_y = parameters.m_sphere.m_radius;
@@ -394,7 +411,7 @@ void ndUsdImportExport::WriteGeomtryTransformProperty(const ndMesh* const node, 
 			break;
 		}
 
-		case ndMesh::m_cube:
+		case ndMesh::m_geo_cube:
 		{
 			scale.m_x = parameters.m_box.m_x;
 			scale.m_y = parameters.m_box.m_y;
@@ -402,8 +419,8 @@ void ndUsdImportExport::WriteGeomtryTransformProperty(const ndMesh* const node, 
 			break;
 		}
 
-		case ndMesh::m_convexHull:
-		case ndMesh::m_polygonalMesh:
+		case ndMesh::m_geo_convexHull:
+		case ndMesh::m_geo_polygonalMesh:
 		{
 			scale.m_x = ndFloat32(1.0f);
 			scale.m_y = ndFloat32(1.0f);
@@ -411,13 +428,18 @@ void ndUsdImportExport::WriteGeomtryTransformProperty(const ndMesh* const node, 
 			break;
 		}
 
+		case ndMesh::m_geo_none:
+		case ndMesh::m_geo_cone:
+		case ndMesh::m_geo_capsule:
+		case ndMesh::m_geo_cylinder:
+		case ndMesh::m_geo_champheredCylinder:
 		default:
 			ndAssert(0);
 	}
 
-	fprintf(m_file, "%sdouble3 xformOp:scale = (%g, %g, %g)\n", indent.GetStr(), scale.m_x, scale.m_y, scale.m_z);
-	fprintf(m_file, "%sdouble3 xformOp:rotateXYZ = (%g, %g, %g)\n", indent.GetStr(), euler.m_x, euler.m_y, euler.m_z);
-	fprintf(m_file, "%sdouble3 xformOp:translate = (%g, %g, %g)\n", indent.GetStr(), matrix.m_posit.m_x, matrix.m_posit.m_y, matrix.m_posit.m_z);
+	fprintf(m_file, "%sdouble3 xformOp:scale = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(scale.m_x), ndFloat64(scale.m_y), ndFloat64(scale.m_z));
+	fprintf(m_file, "%sdouble3 xformOp:rotateXYZ = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(euler.m_x), ndFloat64(euler.m_y), ndFloat64(euler.m_z));
+	fprintf(m_file, "%sdouble3 xformOp:translate = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(matrix.m_posit.m_x), ndFloat64(matrix.m_posit.m_y), ndFloat64(matrix.m_posit.m_z));
 	fprintf(m_file, "%suniform token[] xformOpOrder = [\"xformOp:translate\", \"xformOp:rotateXYZ\", \"xformOp:scale\"]\n", indent.GetStr());
 }
 
@@ -481,8 +503,8 @@ void ndUsdImportExport::WriteRigidBodyProperties(const ndMesh* const node, const
 	ndVector scale(ndVector::m_one);
 
 	//fprintf(m_file, "%sdouble3 xformOp:scale = (%g, %g, %g)\n", indent.GetStr(), scale.m_x, scale.m_y, scale.m_z);
-	fprintf(m_file, "%sdouble3 xformOp:rotateXYZ = (%g, %g, %g)\n", indent.GetStr(), euler.m_x, euler.m_y, euler.m_z);
-	fprintf(m_file, "%sdouble3 xformOp:translate = (%g, %g, %g)\n", indent.GetStr(), matrix.m_posit.m_x, matrix.m_posit.m_y, matrix.m_posit.m_z);
+	fprintf(m_file, "%sdouble3 xformOp:rotateXYZ = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(euler.m_x), ndFloat64(euler.m_y), ndFloat64(euler.m_z));
+	fprintf(m_file, "%sdouble3 xformOp:translate = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(matrix.m_posit.m_x), ndFloat64(matrix.m_posit.m_y), ndFloat64(matrix.m_posit.m_z));
 	fprintf(m_file, "%suniform token[] xformOpOrder = [\"xformOp:translate\", \"xformOp:rotateXYZ\"]\n", indent.GetStr());
 }
 
@@ -508,7 +530,7 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 	WriteGeomtryTransformProperty(node, indent);
 	WriteCollisionProperty(node, indent);
 	fprintf(m_file, "%suniform token subdivisionScheme = \"none\"\n", indent.GetStr());
-	if (node->GetGeometryPrimitiveType() == ndMesh::m_convexHull)
+	if (node->GetGeometryPrimitiveType() == ndMesh::m_geo_convexHull)
 	{
 		fprintf(m_file, "%suniform token physics:approximation = \"convexHull\"\n", indent.GetStr());
 	}
@@ -591,9 +613,9 @@ void ndUsdImportExport::WriteMeshProperties(const ndMesh* const node, const ndSt
 			fprintf(m_file, "(");
 			for (ndInt32 i = 0; i < elements - 1; ++i)
 			{
-				fprintf(m_file, "%g, ", p[i]);
+				fprintf(m_file, "%g, ", ndFloat64(p[i]));
 			}
-			fprintf(m_file, "%g)", p[elements - 1]);
+			fprintf(m_file, "%g)", ndFloat64(p[elements - 1]));
 		};
 		fprintf(m_file, "%s%s[] %s = [", indent.GetStr(), typeName, propName);
 		for (ndInt32 i = 0; i < points.GetCount() - 1; ++i)
@@ -636,14 +658,14 @@ void ndUsdImportExport::WriteJointTransform(
 	const ndMatrix matrix0(joint->m_localFrame1);
 	//const ndMatrix matrix0(joint->m_localFrame0);
 	const ndQuaternion rot0(matrix0);
-	fprintf(m_file, "%s   point3f physics:localPos0 = (%g, %g, %g)\n", indent.GetStr(), matrix0.m_posit.m_x, matrix0.m_posit.m_y, matrix0.m_posit.m_z);
-	fprintf(m_file, "%s   quatf physics:localRot0 = (%g, %g, %g, %g)\n", indent.GetStr(), rot0.m_w, rot0.m_x, rot0.m_y, rot0.m_z);
+	fprintf(m_file, "%s   point3f physics:localPos0 = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(matrix0.m_posit.m_x), ndFloat64(matrix0.m_posit.m_y), ndFloat64(matrix0.m_posit.m_z));
+	fprintf(m_file, "%s   quatf physics:localRot0 = (%g, %g, %g, %g)\n", indent.GetStr(), ndFloat64(rot0.m_w), ndFloat64(rot0.m_x), ndFloat64(rot0.m_y), ndFloat64(rot0.m_z));
 
 	const ndMatrix matrix1(joint->m_localFrame0);
 	//const ndMatrix matrix1(joint->m_localFrame1);
 	const ndQuaternion rot1(matrix1);
-	fprintf(m_file, "%s   point3f physics:localPos1 = (%g, %g, %g)\n", indent.GetStr(), matrix1.m_posit.m_x, matrix1.m_posit.m_y, matrix1.m_posit.m_z);
-	fprintf(m_file, "%s   quatf physics:localRot1 = (%g, %g, %g, %g)\n", indent.GetStr(), rot1.m_w, rot1.m_x, rot1.m_y, rot1.m_z);
+	fprintf(m_file, "%s   point3f physics:localPos1 = (%g, %g, %g)\n", indent.GetStr(), ndFloat64(matrix1.m_posit.m_x), ndFloat64(matrix1.m_posit.m_y), ndFloat64(matrix1.m_posit.m_z));
+	fprintf(m_file, "%s   quatf physics:localRot1 = (%g, %g, %g, %g)\n", indent.GetStr(), ndFloat64(rot1.m_w), ndFloat64(rot1.m_x), ndFloat64(rot1.m_y), ndFloat64(rot1.m_z));
 }
 
 ndString ndUsdImportExport::GetJointUniqueName(const ndMeshJoint* const joint)
@@ -706,10 +728,10 @@ void ndUsdImportExport::WriteJointProperties6DofEffector(const ndMesh* const nod
 	{
 		char label[256];
 		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:low = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_limits[i].m_min);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_limits[i].m_min));
 
 		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:high = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_limits[i].m_max);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_limits[i].m_max));
 	}
 
 	// linear actuators
@@ -717,13 +739,13 @@ void ndUsdImportExport::WriteJointProperties6DofEffector(const ndMesh* const nod
 	{
 		char label[256];
 		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:stiffness = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_linearSpring);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_linearSpring));
 
 		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:damping = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_linearDamper);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_linearDamper));
 
 		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:maxForce = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_linearMaxForce);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_linearMaxForce));
 
 		snprintf(label, sizeof(label) - 1, "uniform token drive:%s:physics:type = \"force\"", usdLabel[i]);
 		fprintf(m_file, "%s   %s\n", indent.GetStr(), label);
@@ -734,13 +756,13 @@ void ndUsdImportExport::WriteJointProperties6DofEffector(const ndMesh* const nod
 	{
 		char label[256];
 		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:stiffness = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_angularSpring);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_angularSpring));
 
 		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:damping = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_angularDamper);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_angularDamper));
 
 		snprintf(label, sizeof(label) - 1, "float drive:%s:physics:maxForce = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, effector->m_angularMaxTorque);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(effector->m_angularMaxTorque));
 
 		snprintf(label, sizeof(label) - 1, "uniform token drive:%s:physics:type = \"force\"", usdLabel[i]);
 		fprintf(m_file, "%s   %s\n", indent.GetStr(), label);
@@ -751,8 +773,8 @@ void ndUsdImportExport::WriteJointProperties6DofEffector(const ndMesh* const nod
 
 	// add some custom data only for the newton game dynamics sdk.
 	fprintf(m_file, "%s   custom string newton:jointType = \"%s\"\n", indent.GetStr(), ndIk6DofEffector::StaticClassName());
-	fprintf(m_file, "%s   custom float newton:linearRegularizer = %g\n", indent.GetStr(), effector->m_angularRegularizer);
-	fprintf(m_file, "%s   custom float newton:angularRegularizer  = %g\n", indent.GetStr(), effector->m_angularRegularizer);
+	fprintf(m_file, "%s   custom float newton:linearRegularizer = %g\n", indent.GetStr(), ndFloat64(effector->m_angularRegularizer));
+	fprintf(m_file, "%s   custom float newton:angularRegularizer  = %g\n", indent.GetStr(), ndFloat64(effector->m_angularRegularizer));
 
 	fprintf(m_file, "%s}\n", indent.GetStr());
 }
@@ -778,16 +800,16 @@ void ndUsdImportExport::WriteJointPropertiesHinge(const ndMesh* const node0, con
 	
 	if (hinge->m_axis.m_limitState)
 	{
-		fprintf(m_file, "%s   float physics:lowerLimit = %g\n", indent.GetStr(), hinge->m_axis.m_minLimit);
-		fprintf(m_file, "%s   float physics:upperLimit = %g\n", indent.GetStr(), hinge->m_axis.m_maxLimit);
+		fprintf(m_file, "%s   float physics:lowerLimit = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis.m_minLimit));
+		fprintf(m_file, "%s   float physics:upperLimit = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis.m_maxLimit));
 	}
 
 	if (isActuated)
 	{
 		//fprintf(m_file, "%s   uniform token drive:angular:physics:type = \"force\"\n", indent.GetStr());
-		fprintf(m_file, "%s   float drive:angular:physics:stiffness = %g\n", indent.GetStr(), hinge->m_axis.m_springK);
-		fprintf(m_file, "%s   float drive:angular:physics:damping = %g\n", indent.GetStr(), hinge->m_axis.m_damperC);
-		fprintf(m_file, "%s   custom float newton:springDamperRegularizer = %g\n", indent.GetStr(), hinge->m_axis.m_springDamperRegularizer);
+		fprintf(m_file, "%s   float drive:angular:physics:stiffness = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis.m_springK));
+		fprintf(m_file, "%s   float drive:angular:physics:damping = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis.m_damperC));
+		fprintf(m_file, "%s   custom float newton:springDamperRegularizer = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis.m_springDamperRegularizer));
 	}
 
 	fprintf(m_file, "%s}\n", indent.GetStr());
@@ -814,16 +836,16 @@ void ndUsdImportExport::WriteJointPropertiesSlider(const ndMesh* const node0, co
 
 	if (slider->m_axis.m_limitState)
 	{
-		fprintf(m_file, "%s   float physics:lowerLimit = %g\n", indent.GetStr(), slider->m_axis.m_minLimit);
-		fprintf(m_file, "%s   float physics:upperLimit = %g\n", indent.GetStr(), slider->m_axis.m_maxLimit);
+		fprintf(m_file, "%s   float physics:lowerLimit = %g\n", indent.GetStr(), ndFloat64(slider->m_axis.m_minLimit));
+		fprintf(m_file, "%s   float physics:upperLimit = %g\n", indent.GetStr(), ndFloat64(slider->m_axis.m_maxLimit));
 	}
 
 	if (isActuated)
 	{
 		//fprintf(m_file, "%s   uniform token drive:angular:physics:type = \"force\"\n", indent.GetStr());
-		fprintf(m_file, "%s   float drive:linear:physics:stiffness = %g\n", indent.GetStr(), slider->m_axis.m_springK);
-		fprintf(m_file, "%s   float drive:linear:physics:damping = %g\n", indent.GetStr(), slider->m_axis.m_damperC);
-		fprintf(m_file, "%s   custom float newton:springDamperRegularizer = %g\n", indent.GetStr(), slider->m_axis.m_springDamperRegularizer);
+		fprintf(m_file, "%s   float drive:linear:physics:stiffness = %g\n", indent.GetStr(), ndFloat64(slider->m_axis.m_springK));
+		fprintf(m_file, "%s   float drive:linear:physics:damping = %g\n", indent.GetStr(), ndFloat64(slider->m_axis.m_damperC));
+		fprintf(m_file, "%s   custom float newton:springDamperRegularizer = %g\n", indent.GetStr(), ndFloat64(slider->m_axis.m_springDamperRegularizer));
 	}
 
 	fprintf(m_file, "%s}\n", indent.GetStr());
@@ -856,43 +878,43 @@ void ndUsdImportExport::WriteJointPropertiesDoubleHinge(const ndMesh* const node
 
 	if (hinge->m_axis0.m_limitState)
 	{
-		fprintf(m_file, "%s   float limit:rotX:physics:low = %g\n", indent.GetStr(), hinge->m_axis0.m_minLimit);
-		fprintf(m_file, "%s   float limit:rotX:physics:high = %g\n", indent.GetStr(), hinge->m_axis0.m_maxLimit);
+		fprintf(m_file, "%s   float limit:rotX:physics:low = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis0.m_minLimit));
+		fprintf(m_file, "%s   float limit:rotX:physics:high = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis0.m_maxLimit));
 	}
 
 	if (hinge->m_axis1.m_limitState)
 	{
-		fprintf(m_file, "%s   float limit:rotY:physics:low = %g\n", indent.GetStr(), hinge->m_axis1.m_minLimit);
-		fprintf(m_file, "%s   float limit:rotY:physics:high = %g\n", indent.GetStr(), hinge->m_axis1.m_maxLimit);
+		fprintf(m_file, "%s   float limit:rotY:physics:low = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis1.m_minLimit));
+		fprintf(m_file, "%s   float limit:rotY:physics:high = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis1.m_maxLimit));
 	}
 
 	const char* usdLabel[] = { "rotZ","transX", "transY", "transZ"};
-	for (ndInt32 i = 0; i < sizeof (usdLabel) / sizeof (usdLabel[0]); ++i)
+	for (ndInt32 i = 0; i < ndInt32 (sizeof (usdLabel) / sizeof (usdLabel[0])); ++i)
 	{
 		char label[256];
 		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:low = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, 1.0f);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(1.0f));
 	
 		snprintf(label, sizeof(label) - 1, "float limit:%s:physics:high = ", usdLabel[i]);
-		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, -1.0f);
+		fprintf(m_file, "%s   %s%g\n", indent.GetStr(), label, ndFloat64(-1.0f));
 	}
 
 	bool isActuated0 = (hinge->m_axis0.m_springK > 0.0f) || (hinge->m_axis0.m_damperC > 0.0f);
 	ndAssert(isActuated0);
 	if (isActuated0)
 	{
-		fprintf(m_file, "%s   float drive:rotX:physics:stiffness = %g\n", indent.GetStr(), hinge->m_axis0.m_springK);
-		fprintf(m_file, "%s   float drive:rotX:physics:damping = %g\n", indent.GetStr(), hinge->m_axis0.m_damperC);
-		fprintf(m_file, "%s   custom float newton:angularRegularizerX = %g\n", indent.GetStr(), hinge->m_axis0.m_springDamperRegularizer);
+		fprintf(m_file, "%s   float drive:rotX:physics:stiffness = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis0.m_springK));
+		fprintf(m_file, "%s   float drive:rotX:physics:damping = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis0.m_damperC));
+		fprintf(m_file, "%s   custom float newton:angularRegularizerX = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis0.m_springDamperRegularizer));
 	}
 
 	bool isActuated1 = (hinge->m_axis1.m_springK > 0.0f) || (hinge->m_axis1.m_damperC > 0.0f);
 	ndAssert(isActuated1);
 	if (isActuated1)
 	{
-		fprintf(m_file, "%s   float drive:rotY:physics:stiffness = %g\n", indent.GetStr(), hinge->m_axis1.m_springK);
-		fprintf(m_file, "%s   float drive:rotY:physics:damping = %g\n", indent.GetStr(), hinge->m_axis1.m_damperC);
-		fprintf(m_file, "%s   custom float newton:angularRegularizerY = %g\n", indent.GetStr(), hinge->m_axis1.m_springDamperRegularizer);
+		fprintf(m_file, "%s   float drive:rotY:physics:stiffness = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis1.m_springK));
+		fprintf(m_file, "%s   float drive:rotY:physics:damping = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis1.m_damperC));
+		fprintf(m_file, "%s   custom float newton:angularRegularizerY = %g\n", indent.GetStr(), ndFloat64(hinge->m_axis1.m_springDamperRegularizer));
 	}
 
 	// add some custom data only for the newton game dynamics sdk.

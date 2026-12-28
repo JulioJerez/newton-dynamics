@@ -215,11 +215,11 @@ void ndVehicleUnderSteerGradient::Execute()
 			}
 		}
 
-		ImGui::Text("top speed %f", m_topSpeed * ndReal(3.6f));
+		ImGui::Text("top speed %f", ndFloat64(m_topSpeed * ndReal(3.6f)));
 		if (m_dradientK < 0.0f)
 		{
 			ndReal underSteerLimit = ndReal(ndSqrt(ndFloat32(-1.0f) / m_dradientK));
-			ImGui::Text("under steer limit %f", underSteerLimit * ndReal(3.6f));
+			ImGui::Text("under steer limit %f", ndFloat64(underSteerLimit * ndReal(3.6f)));
 		}
 
 	};

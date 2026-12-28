@@ -23,7 +23,7 @@ ndUndoRedoMeshNode::ndUndoRedoMeshNode(ndAssetEditor* const editor, const ndMesh
 
 ndUndoRedoMeshNode* ndUndoRedoMeshNode::GetAsUndoRedoMeshNode() const
 { 
-	return (ndUndoRedoMeshNode*)this;
+	return const_cast<ndUndoRedoMeshNode*>(this);
 }
 
 bool ndUndoRedoMeshNode::operator!=(const ndUndoRedoCommand& command) const
@@ -34,7 +34,7 @@ bool ndUndoRedoMeshNode::operator!=(const ndUndoRedoCommand& command) const
 		if (other)
 		{
 			bool test = true;
-			auto CompareNodes = [this, &test, other](ndMesh* node)
+			auto CompareNodes = [&test, other](ndMesh* node)
 			{
 				const ndMesh* const otherNode = other->m_copy->FindByName(node->GetName());
 				test = test && (otherNode ? true : false);
@@ -111,7 +111,7 @@ void ndAssetEditor::ApplyNodeTransform(const ndMatrix& matrix, ndRenderSceneNode
 
 		if (m_currentSelection->GetRigidBody())
 		{
-			ndMeshBodyKinematic* const body = (ndMeshBodyKinematic*)*m_currentSelection->GetRigidBody();
+			ndMeshBodyKinematic* const body = static_cast<ndMeshBodyKinematic*>(*m_currentSelection->GetRigidBody());
 			ndMeshShapeInstance& shapeInstance = body->m_shapeInstance;
 			shapeInstance.m_localMatrix = shapeInstance.m_localMatrix * localMatrix;
 		}
@@ -573,7 +573,7 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 							bool selected = strcmp(name, selectedName) ? false : true;
 							if (ImGui::Selectable(name, selected))
 							{
-								if (strcmp(name, m_currentSelection->GetPrimitiveType(ndMesh::m_cube)) == 0)
+								if (strcmp(name, m_currentSelection->GetPrimitiveType(ndMesh::m_geo_cube)) == 0)
 								{
 									m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 									ndMesh::ndPrimitveTypeParameters parameter;
@@ -581,7 +581,7 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 									parameter.m_box.m_y = ndFloat32(1.0f);
 									parameter.m_box.m_z = ndFloat32(1.0f);
 									m_currentSelection->SetPrimitiveTypeParameters(parameter);
-									m_currentSelection->SetGeometryPrimitiveType(ndMesh::m_cube);
+									m_currentSelection->SetGeometryPrimitiveType(ndMesh::m_geo_cube);
 									m_undoRedo.Push(ndSharedPtr<ndUndoRedoCommand>(new ndUndoRedoMeshNode(this, *m_currentSelection)));
 								}
 								//else if (strcmp(name, ndMeshTransformModifierUserDefined::StaticClassName()) == 0)
@@ -615,13 +615,13 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 							}
 						};
 
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cube));
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cone));
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_sphere));
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_cylinder));
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_convexHull));
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_champheredCylinder));
-						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_polygonalMesh));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_cube));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_cone));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_sphere));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_cylinder));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_convexHull));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_champheredCylinder));
+						SetDropdownList(m_currentSelection->GetPrimitiveType(ndMesh::m_geo_polygonalMesh));
 						ImGui::EndCombo();
 					}
 				}
@@ -739,7 +739,7 @@ void ndAssetEditor::ShowPropertiesMeshInfo()
 
 void ndAssetEditor::EditMeshTransformModifierUserDefined()
 {
-	ndMeshTransformModifierUserDefined* const modifier = (ndMeshTransformModifierUserDefined*)*m_currentSelection->GetModifier();
+	ndMeshTransformModifierUserDefined* const modifier = static_cast<ndMeshTransformModifierUserDefined*>(*m_currentSelection->GetModifier());
 
 	char constructor[256];
 	snprintf(constructor, sizeof(constructor) - 1, "%s", modifier->m_userConstructor.GetStr());
@@ -753,7 +753,7 @@ void ndAssetEditor::EditMeshTransformModifierUserDefined()
 
 void ndAssetEditor::EditMeshTransformModifierTwoLinksIK()
 {
-	ndMeshTransformModifierTwoLinksIK* const modifier = (ndMeshTransformModifierTwoLinksIK*)*m_currentSelection->GetModifier();
+	ndMeshTransformModifierTwoLinksIK* const modifier = static_cast<ndMeshTransformModifierTwoLinksIK*>(*m_currentSelection->GetModifier());
 
 	ndReal sign = ndReal(modifier->m_solutionSign);
 	if (ImGui::InputFloat("solution sign", &sign, 0.0, 0.0, "%.3f", ImGuiInputTextFlags_EnterReturnsTrue))

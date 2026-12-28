@@ -33,7 +33,7 @@ class ndAssetEditor : public ndClassAlloc
 		m_shaded,
 		m_wireframe,
 		m_hiddenSurface,
-		m_size = 0xffffffff
+		m_size = 0x7fffffff
 	};
 
 	enum ndSubSelectionMode

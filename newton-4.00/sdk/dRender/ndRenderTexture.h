@@ -42,7 +42,7 @@ class ndRenderTexture: public ndContainersFreeListAlloc<ndRenderTexture>
 	static ndSharedPtr<ndRenderTexture> LoadCubeMap(ndRenderContext* const context, const ndFixSizeArray<ndString, 6>& pathnames);
 
 	private:
-	ndUnsigned64 m_hash;
+	//ndUnsigned64 m_hash;
 };
 
 #endif 

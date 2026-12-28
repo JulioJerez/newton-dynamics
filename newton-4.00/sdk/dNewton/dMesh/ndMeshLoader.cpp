@@ -173,7 +173,7 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
-			mesh->SetGeometryPrimitiveType(ndMesh::m_cube);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_cube);
 		}
 		else if (!strcmp(nodePrimitiveType, "sphere"))
 		{
@@ -185,7 +185,7 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
-			mesh->SetGeometryPrimitiveType(ndMesh::m_sphere);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_sphere);
 		}
 		else if (!strcmp(nodePrimitiveType, "capsule"))
 		{
@@ -202,7 +202,7 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
-			mesh->SetGeometryPrimitiveType(ndMesh::m_capsule);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_capsule);
 		}
 		else if (!strcmp(nodePrimitiveType, "cylinder"))
 		{
@@ -219,11 +219,11 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 
 			mesh->SetGeometry(geometry);
 			mesh->SetPrimitiveTypeParameters(parameters);
-			mesh->SetGeometryPrimitiveType(ndMesh::m_cylinder);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_cylinder);
 		}
 		else if (!strcmp(nodePrimitiveType, "convexHull"))
 		{
-			mesh->SetGeometryPrimitiveType(ndMesh::m_convexHull);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_convexHull);
 			const nd::TiXmlElement* const xmlGeometry = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("geometry"));
 			if (xmlGeometry)
 			{
@@ -234,7 +234,7 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 		}
 		else if (!strcmp(nodePrimitiveType, "polygonalMesh"))
 		{
-			mesh->SetGeometryPrimitiveType(ndMesh::m_polygonalMesh);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_polygonalMesh);
 			const nd::TiXmlElement* const xmlGeometry = static_cast<const nd::TiXmlElement*>(entry.m_xmlNode->FirstChild("geometry"));
 			if (xmlGeometry)
 			{
@@ -245,7 +245,7 @@ bool ndMeshLoader::LoadMesh(const ndString& fullPathMeshName)
 		}
 		else if (!strcmp(nodePrimitiveType, "none"))
 		{
-			mesh->SetGeometryPrimitiveType(ndMesh::m_none);
+			mesh->SetGeometryPrimitiveType(ndMesh::m_geo_none);
 		}
 		else
 		{
@@ -454,25 +454,25 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 		xmlSaveAttribute(xmlNodePrimitveType, "primitive", entry.m_meshNode->GetPrimitiveType(entry.m_meshNode->m_primitiveType));
 		switch (entry.m_meshNode->GetGeometryPrimitiveType())
 		{
-			case ndMesh::m_none:
+			case ndMesh::m_geo_none:
 			{
 				// do nothing
 				break;
 			}
 
-			case ndMesh::m_cube:
+			case ndMesh::m_geo_cube:
 			{
 				xmlSaveAttribute(xmlNodePrimitveType, "size_xyz", ndTriplexReal(ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_x), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_y), ndReal(entry.m_meshNode->m_primitiveParameters.m_box.m_z)));
 				break;
 			}
 
-			case ndMesh::m_sphere:
+			case ndMesh::m_geo_sphere:
 			{
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio", ndReal(entry.m_meshNode->m_primitiveParameters.m_sphere.m_radius));
 				break;
 			}
 
-			case ndMesh::m_capsule:
+			case ndMesh::m_geo_capsule:
 			{
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", ndReal(entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio0));
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", ndReal(entry.m_meshNode->m_primitiveParameters.m_capsule.m_radio1));
@@ -480,7 +480,7 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 				break;
 			}
 
-			case ndMesh::m_cylinder:
+			case ndMesh::m_geo_cylinder:
 			{
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio0", ndReal(entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio0));
 				xmlSaveAttribute(xmlNodePrimitveType, "size_radio1", ndReal(entry.m_meshNode->m_primitiveParameters.m_cylinder.m_radio1));
@@ -488,8 +488,8 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 				break;
 			}
 
-			case ndMesh::m_convexHull:
-			case ndMesh::m_polygonalMesh:
+			case ndMesh::m_geo_convexHull:
+			case ndMesh::m_geo_polygonalMesh:
 			{
 				if (entry.m_meshNode->GetGeometry())
 				{
@@ -500,6 +500,8 @@ void ndMeshLoader::SaveMesh(const ndString& fullPathName) const
 				break;
 			}
 
+			case ndMesh::m_geo_cone:
+			case ndMesh::m_geo_champheredCylinder:
 			default:;
 				ndAssert(0);
 		}

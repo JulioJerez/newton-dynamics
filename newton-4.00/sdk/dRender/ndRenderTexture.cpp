@@ -25,7 +25,7 @@
 
 ndRenderTexture::ndRenderTexture()
 	:ndContainersFreeListAlloc<ndRenderTexture>()
-	,m_hash(0)
+	//,m_hash(0)
 {
 }
 
