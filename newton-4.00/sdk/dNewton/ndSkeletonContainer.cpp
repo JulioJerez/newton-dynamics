@@ -108,7 +108,6 @@ void ndSkeletonContainer::ndNode::GetJacobians(const ndLeftHandSide* const leftH
 			const ndRightHandSide* const rhs = &rightHandSide[start + k];
 			const ndLeftHandSide* const row = &leftHandSide[start + k];
 
-
 			jointMass[i] = zero;
 			jointMass[i][i] = ndFloat64(-rhs->m_diagDamp);
 
