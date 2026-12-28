@@ -127,9 +127,9 @@ void ndBrainLayerActivationSoftmax::FeedForward(const ndBrainLayerFeedForwardCpu
 {
 	const ndBrainBufferCommandDesc& desc = command->GetDescriptor();
 	const ndCommandSharedInfo& info = desc.m_info;
-	ndBrainTrainerInference* const trainer = (ndBrainTrainerInference*)*desc.m_owner;
+	ndBrainTrainerInference* const trainer = static_cast<ndBrainTrainerInference*>(const_cast<ndBrainTrainerInference*>(*desc.m_owner));
 
-	const ndBrainMemVector inputOutputBuffer((ndBrainFloat*)trainer->GetHiddenLayerBuffer()->GetCpuPtr(), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
+	const ndBrainMemVector inputOutputBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
 
 	ndInt32 inputSize = info.m_inputSize;
 	ndInt32 outputSize = info.m_outputSize;
@@ -184,12 +184,12 @@ ndCommandArray ndBrainLayerActivationSoftmax::CreateFeedForwardBufferCommand(
 	ndBrainBufferCommand* command = nullptr;
 	if (context->GetAsCpuContext())
 	{
-		command = new ndBrainLayerFeedForwardCpuCommand(descriptor, (ndBrainLayer*)this);
+		command = new ndBrainLayerFeedForwardCpuCommand(descriptor, const_cast<ndBrainLayerActivationSoftmax*>(this));
 	}
 	else
 	{
 		descriptor.m_kernel = context->GetAsGpuContext()->m_brainLayerSoftmaxActivation;
-		command = new ndBrainGpuCommand(descriptor, (ndBrainLayer*)this);
+		command = new ndBrainGpuCommand(descriptor, const_cast<ndBrainLayerActivationSoftmax*>(this));
 	}
 
 	ndCommandArray commandArray(0);

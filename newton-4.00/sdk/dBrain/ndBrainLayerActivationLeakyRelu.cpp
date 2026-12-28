@@ -120,9 +120,9 @@ void ndBrainLayerActivationLeakyRelu::FeedForward(const ndBrainLayerFeedForwardC
 {
 	const ndBrainBufferCommandDesc& desc = command->GetDescriptor();
 	const ndCommandSharedInfo& info = desc.m_info;
-	ndBrainTrainerInference* const trainer = (ndBrainTrainerInference*)*desc.m_owner;
+	ndBrainTrainerInference* const trainer = static_cast<ndBrainTrainerInference*>(const_cast<ndBrainTrainerInference*>(*desc.m_owner));
 
-	const ndBrainMemVector inputOutputBuffer((ndBrainFloat*)trainer->GetHiddenLayerBuffer()->GetCpuPtr(), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
+	const ndBrainMemVector inputOutputBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
 
 	ndInt32 inputSize = info.m_inputSize;
 	ndInt32 outputSize = info.m_outputSize;
@@ -156,10 +156,10 @@ void ndBrainLayerActivationLeakyRelu::BackPropagate(const ndBrainLayerBackPropag
 {
 	const ndBrainBufferCommandDesc& desc = command->GetDescriptor();
 	const ndCommandSharedInfo& info = desc.m_info;
-	ndBrainTrainer* const trainer = (ndBrainTrainer*)*desc.m_owner;
+	ndBrainTrainer* const trainer = static_cast<ndBrainTrainer*>(const_cast<ndBrainTrainerInference*>(*desc.m_owner));
 
-	const ndBrainMemVector inputOutputBuffer ((ndBrainFloat*)trainer->GetHiddenLayerBuffer()->GetCpuPtr(), ndInt32 (trainer->GetHiddenLayerBuffer()->GetCount()));
-	const ndBrainMemVector inputOutputGradientsBuffer((ndBrainFloat*)trainer->GetHiddenLayerGradientBuffer()->GetCpuPtr(), ndInt32(trainer->GetHiddenLayerGradientBuffer()->GetCount()));
+	const ndBrainMemVector inputOutputBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
+	const ndBrainMemVector inputOutputGradientsBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerGradientBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerGradientBuffer()->GetCount()));
 
 	ndInt32 inputSize = info.m_inputSize;
 	ndInt32 inputOutputSize = info.m_inputOutputSize;
@@ -223,12 +223,12 @@ ndCommandArray ndBrainLayerActivationLeakyRelu::CreateFeedForwardBufferCommand(
 	ndBrainBufferCommand* command = nullptr;
 	if (context->GetAsCpuContext())
 	{
-		command = new ndBrainLayerFeedForwardCpuCommand(descriptor, (ndBrainLayer*)this);
+		command = new ndBrainLayerFeedForwardCpuCommand(descriptor, const_cast<ndBrainLayerActivationLeakyRelu*>(this));
 	}
 	else
 	{
 		descriptor.m_kernel = context->GetAsGpuContext()->m_brainLayerLeakyReluActivation;
-		command = new ndBrainGpuCommand(descriptor, (ndBrainLayer*)this);
+		command = new ndBrainGpuCommand(descriptor, const_cast<ndBrainLayerActivationLeakyRelu*>(this));
 	}
 
 	ndCommandArray commandArray(0);
@@ -255,13 +255,13 @@ ndCommandArray ndBrainLayerActivationLeakyRelu::CreateBackPropagateBufferCommand
 
 	if (context->GetAsCpuContext())
 	{
-		ndBrainBufferCommand* const command = new ndBrainLayerBackPropagateCpuCommand(descriptor, (ndBrainLayer*)this);
+		ndBrainBufferCommand* const command = new ndBrainLayerBackPropagateCpuCommand(descriptor, const_cast<ndBrainLayerActivationLeakyRelu*>(this));
 		commands.PushBack(command);
 	}
 	else
 	{
 		descriptor.m_kernel = context->GetAsGpuContext()->m_brainLayerLeakyReluBackPropagate;
-		ndBrainBufferCommand* const command = new ndBrainGpuCommand(descriptor, (ndBrainLayer*)this);
+		ndBrainBufferCommand* const command = new ndBrainGpuCommand(descriptor, const_cast<ndBrainLayerActivationLeakyRelu*>(this));
 		commands.PushBack(command);
 	}
 	return commands;

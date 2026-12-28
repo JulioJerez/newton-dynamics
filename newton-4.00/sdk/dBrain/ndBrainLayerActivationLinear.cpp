@@ -85,14 +85,14 @@ void ndBrainLayerActivationLinear::Save(const ndBrainSave* const loadSave) const
 	Save("\tslopes ");
 	for (ndInt32 i = 0; i < m_slopes.GetCount(); ++i)
 	{
-		Save("%g ", m_slopes[i]);
+		Save("%g ", ndFloat64(m_slopes[i]));
 	}
 	Save("\n");
 
 	Save("\tbiases ");
 	for (ndInt32 i = 0; i < m_biases.GetCount(); ++i)
 	{
-		Save("%g ", m_biases[i]);
+		Save("%g ", ndFloat64(m_biases[i]));
 	}
 	Save("\n");
 }
@@ -173,9 +173,10 @@ void ndBrainLayerActivationLinear::FeedForward(const ndBrainLayerFeedForwardCpuC
 {
 	const ndBrainBufferCommandDesc& desc = command->GetDescriptor();
 	const ndCommandSharedInfo& info = desc.m_info;
-	ndBrainTrainerInference* const trainer = (ndBrainTrainerInference*)*desc.m_owner;
+	//ndBrainTrainerInference* const trainer = (ndBrainTrainerInference*)*desc.m_owner;
+	ndBrainTrainerInference* const trainer = static_cast<ndBrainTrainerInference*>(const_cast<ndBrainTrainerInference*>(*desc.m_owner));
 
-	const ndBrainMemVector inputOutputBuffer((ndBrainFloat*)trainer->GetHiddenLayerBuffer()->GetCpuPtr(), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
+	const ndBrainMemVector inputOutputBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
 
 	ndInt32 inputSize = info.m_inputSize;
 	ndInt32 outputSize = info.m_outputSize;
@@ -188,8 +189,8 @@ void ndBrainLayerActivationLinear::FeedForward(const ndBrainLayerFeedForwardCpuC
 	const ndBrainMemVector input(&inputOutputBuffer[inputOffset], inputSize);
 	ndBrainMemVector output(&inputOutputBuffer[outputOffset], outputSize);
 
-	const ndBrainMemVector bias((ndBrainFloat*)m_biasesBuffer->GetCpuPtr(), inputSize);
-	const ndBrainMemVector slopes((ndBrainFloat*)m_slopesBuffer->GetCpuPtr(), inputSize);
+	const ndBrainMemVector bias(reinterpret_cast<ndBrainFloat*>(m_biasesBuffer->GetCpuPtr()), inputSize);
+	const ndBrainMemVector slopes(reinterpret_cast<ndBrainFloat*>(m_slopesBuffer->GetCpuPtr()), inputSize);
 
 	output.Set(input);
 	output.Mul(slopes);
@@ -201,9 +202,11 @@ void ndBrainLayerActivationLinear::BackPropagate(const ndBrainLayerBackPropagate
 {
 	const ndBrainBufferCommandDesc& desc = command->GetDescriptor();
 	const ndCommandSharedInfo& info = desc.m_info;
-	ndBrainTrainer* const trainer = (ndBrainTrainer*)*desc.m_owner;
+	//ndBrainTrainer* const trainer = (ndBrainTrainer*)*desc.m_owner;
+	ndBrainTrainer* const trainer = static_cast<ndBrainTrainer*>(const_cast<ndBrainTrainerInference*>(*desc.m_owner));
 
-	const ndBrainMemVector inputOutputGradientsBuffer((ndBrainFloat*)trainer->GetHiddenLayerGradientBuffer()->GetCpuPtr(), ndInt32(trainer->GetHiddenLayerGradientBuffer()->GetCount()));
+	//const ndBrainMemVector inputOutputGradientsBuffer((ndBrainFloat*)trainer->GetHiddenLayerGradientBuffer()->GetCpuPtr(), ndInt32(trainer->GetHiddenLayerGradientBuffer()->GetCount()));
+	const ndBrainMemVector inputOutputGradientsBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerGradientBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
 
 	ndInt32 inputSize = info.m_inputSize;
 	ndInt32 inputOutputSize = info.m_inputOutputSize;
@@ -218,7 +221,7 @@ void ndBrainLayerActivationLinear::BackPropagate(const ndBrainLayerBackPropagate
 	const ndBrainMemVector outputDerivative(&inputOutputGradientsBuffer[dstBase], inputSize);
 	ndBrainMemVector inputDerivative(&inputOutputGradientsBuffer[srcBase], inputSize);
 
-	const ndBrainMemVector slopes((ndBrainFloat*)m_slopesBuffer->GetCpuPtr(), inputSize);
+	const ndBrainMemVector slopes(reinterpret_cast<ndBrainFloat*>(m_slopesBuffer->GetCpuPtr()), inputSize);
 
 	inputDerivative.Set(slopes);
 	inputDerivative.Mul(outputDerivative);
@@ -246,7 +249,7 @@ ndCommandArray ndBrainLayerActivationLinear::CreateFeedForwardBufferCommand(
 	ndBrainBufferCommand* command = nullptr;
 	if (context->GetAsCpuContext())
 	{
-		command = new ndBrainLayerFeedForwardCpuCommand(descriptor, (ndBrainLayer*)this);
+		command = new ndBrainLayerFeedForwardCpuCommand(descriptor, const_cast<ndBrainLayerActivationLinear*>(this));
 	}
 	else
 	{
@@ -254,7 +257,7 @@ ndCommandArray ndBrainLayerActivationLinear::CreateFeedForwardBufferCommand(
 		descriptor.PushBack(*m_slopesBuffer);
 
 		descriptor.m_kernel = context->GetAsGpuContext()->m_brainLayerLinearActivation;
-		command = new ndBrainGpuCommand(descriptor, (ndBrainLayer*)this);
+		command = new ndBrainGpuCommand(descriptor, const_cast<ndBrainLayerActivationLinear*>(this));
 	}
 	ndCommandArray commandArray(0);
 	commandArray.PushBack(command);
@@ -280,7 +283,7 @@ ndCommandArray ndBrainLayerActivationLinear::CreateBackPropagateBufferCommand(
 
 	if (context->GetAsCpuContext())
 	{
-		ndBrainBufferCommand* const command = new ndBrainLayerBackPropagateCpuCommand(descriptor, (ndBrainLayer*)this);
+		ndBrainBufferCommand* const command = new ndBrainLayerBackPropagateCpuCommand(descriptor, const_cast<ndBrainLayerActivationLinear*>(this));
 		commands.PushBack(command);
 	}
 	else
@@ -288,10 +291,8 @@ ndCommandArray ndBrainLayerActivationLinear::CreateBackPropagateBufferCommand(
 		descriptor.PushBack(*m_biasesBuffer);
 		descriptor.PushBack(*m_slopesBuffer);
 		descriptor.m_kernel = context->GetAsGpuContext()->m_brainLayerLinearPropagate;
-		ndBrainBufferCommand* const command = new ndBrainGpuCommand(descriptor, (ndBrainLayer*)this);
+		ndBrainBufferCommand* const command = new ndBrainGpuCommand(descriptor, const_cast<ndBrainLayerActivationLinear*>(this));
 		commands.PushBack(command);
 	}
 	return commands;
 }
-
-

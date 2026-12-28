@@ -659,7 +659,8 @@ bool ndMeshCollisionShapeCompound::operator==(const ndMeshCollisionShape& other)
 	return test;
 }
 
-void ndMeshCollisionShapeCompound::ApplyScale(const ndVector& scale)
+//void ndMeshCollisionShapeCompound::ApplyScale(const ndVector& scale)
+void ndMeshCollisionShapeCompound::ApplyScale(const ndVector&)
 {
 	ndAssert(0);
 	//ndShapeCompound* const compoundShape = new ndShapeCompound();
