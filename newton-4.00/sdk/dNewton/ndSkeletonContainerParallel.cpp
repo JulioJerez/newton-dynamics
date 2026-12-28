@@ -41,8 +41,11 @@ void ndSkeletonContainer::ParallelInitMassMatrix(const ndLeftHandSide* const mat
 	m_rightHandSide = rightHandSide;
 
 	const ndInt32 nodeCount = m_nodeList.GetCount();
-	ndSpatialMatrix* const bodyMassArray = ndAlloca(ndSpatialMatrix, nodeCount);
-	ndSpatialMatrix* const jointMassArray = ndAlloca(ndSpatialMatrix, nodeCount);
+	ndSpatialMatrix* const bodyMassArrayStack = ndAlloca(ndSpatialMatrix, nodeCount);
+	ndSpatialMatrix* const jointMassArrayStack = ndAlloca(ndSpatialMatrix, nodeCount);
+	ndSpatialMatrix* const bodyMassArray = ndAlignPtr(ndSpatialMatrix, bodyMassArrayStack);
+	ndSpatialMatrix* const jointMassArray = ndAlignPtr(ndSpatialMatrix, jointMassArrayStack);
+
 	if (m_nodesOrder)
 	{
 		for (ndInt32 i = 0; i < nodeCount - 1; ++i)
