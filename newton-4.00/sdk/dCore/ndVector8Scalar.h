@@ -542,24 +542,24 @@ class ndVector8
 		const v8sf r7(reinterpret_cast<const v8sf&>(src7));
 
 		// 2. Stage 1: Interleave pairs (vunpcklps / vunpckhps)
-		v8sf t0 = __builtin_shufflevector(r0, r1, 0, 8, 1, 9, 4, 12, 5, 13);
-		v8sf t1 = __builtin_shufflevector(r0, r1, 2, 10, 3, 11, 6, 14, 7, 15);
-		v8sf t2 = __builtin_shufflevector(r2, r3, 0, 8, 1, 9, 4, 12, 5, 13);
-		v8sf t3 = __builtin_shufflevector(r2, r3, 2, 10, 3, 11, 6, 14, 7, 15);
-		v8sf t4 = __builtin_shufflevector(r4, r5, 0, 8, 1, 9, 4, 12, 5, 13);
-		v8sf t5 = __builtin_shufflevector(r4, r5, 2, 10, 3, 11, 6, 14, 7, 15);
-		v8sf t6 = __builtin_shufflevector(r6, r7, 0, 8, 1, 9, 4, 12, 5, 13);
-		v8sf t7 = __builtin_shufflevector(r6, r7, 2, 10, 3, 11, 6, 14, 7, 15);
+		const v8sf t0 (__builtin_shufflevector(r0, r1, 0, 8, 1, 9, 4, 12, 5, 13));
+		const v8sf t1 (__builtin_shufflevector(r0, r1, 2, 10, 3, 11, 6, 14, 7, 15));
+		const v8sf t2 (__builtin_shufflevector(r2, r3, 0, 8, 1, 9, 4, 12, 5, 13));
+		const v8sf t3 (__builtin_shufflevector(r2, r3, 2, 10, 3, 11, 6, 14, 7, 15));
+		const v8sf t4 (__builtin_shufflevector(r4, r5, 0, 8, 1, 9, 4, 12, 5, 13));
+		const v8sf t5 (__builtin_shufflevector(r4, r5, 2, 10, 3, 11, 6, 14, 7, 15));
+		const v8sf t6 (__builtin_shufflevector(r6, r7, 0, 8, 1, 9, 4, 12, 5, 13));
+		const v8sf t7 (__builtin_shufflevector(r6, r7, 2, 10, 3, 11, 6, 14, 7, 15));
 
 		// 3. Stage 2: Shuffle 64-bit chunks within 128-bit lanes (vshufps)
-		v8sf s0 = __builtin_shufflevector(t0, t2, 0, 1, 8, 9, 4, 5, 12, 13);
-		v8sf s1 = __builtin_shufflevector(t0, t2, 2, 3, 10, 11, 6, 7, 14, 15);
-		v8sf s2 = __builtin_shufflevector(t1, t3, 0, 1, 8, 9, 4, 5, 12, 13);
-		v8sf s3 = __builtin_shufflevector(t1, t3, 2, 3, 10, 11, 6, 7, 14, 15);
-		v8sf s4 = __builtin_shufflevector(t4, t6, 0, 1, 8, 9, 4, 5, 12, 13);
-		v8sf s5 = __builtin_shufflevector(t4, t6, 2, 3, 10, 11, 6, 7, 14, 15);
-		v8sf s6 = __builtin_shufflevector(t5, t7, 0, 1, 8, 9, 4, 5, 12, 13);
-		v8sf s7 = __builtin_shufflevector(t5, t7, 2, 3, 10, 11, 6, 7, 14, 15);
+		const v8sf s0 (__builtin_shufflevector(t0, t2, 0, 1, 8, 9, 4, 5, 12, 13));
+		const v8sf s1 (__builtin_shufflevector(t0, t2, 2, 3, 10, 11, 6, 7, 14, 15));
+		const v8sf s2 (__builtin_shufflevector(t1, t3, 0, 1, 8, 9, 4, 5, 12, 13));
+		const v8sf s3 (__builtin_shufflevector(t1, t3, 2, 3, 10, 11, 6, 7, 14, 15));
+		const v8sf s4 (__builtin_shufflevector(t4, t6, 0, 1, 8, 9, 4, 5, 12, 13));
+		const v8sf s5 (__builtin_shufflevector(t4, t6, 2, 3, 10, 11, 6, 7, 14, 15));
+		const v8sf s6 (__builtin_shufflevector(t5, t7, 0, 1, 8, 9, 4, 5, 12, 13));
+		const v8sf s7 (__builtin_shufflevector(t5, t7, 2, 3, 10, 11, 6, 7, 14, 15));
 
 		reinterpret_cast<v8sf&>(dst0) = __builtin_shufflevector(s0, s4, 0, 1, 2, 3, 8, 9, 10, 11);
 		reinterpret_cast<v8sf&>(dst1) = __builtin_shufflevector(s1, s5, 0, 1, 2, 3, 8, 9, 10, 11);
