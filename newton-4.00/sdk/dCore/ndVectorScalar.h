@@ -1041,10 +1041,29 @@ class ndVector : public ndClassAlloc
 
 	inline static void Transpose4x4(ndVector& dst0, ndVector& dst1, ndVector& dst2, ndVector& dst3, const ndVector& src0, const ndVector& src1, const ndVector& src2, const ndVector& src3)
 	{
+#if defined(__clang__) && !defined(D_NEWTON_USE_DOUBLE)
+		typedef ndReal v4sf __attribute__((ext_vector_type(4), aligned(16), __may_alias__));
+
+		const v4sf r0(reinterpret_cast<const v4sf&>(src0));
+		const v4sf r1(reinterpret_cast<const v4sf&>(src1));
+		const v4sf r2(reinterpret_cast<const v4sf&>(src2));
+		const v4sf r3(reinterpret_cast<const v4sf&>(src3));
+
+		const v4sf t0 (__builtin_shufflevector(r0, r1, 0, 4, 1, 5)); // [x0, x1, y0, y1]
+		const v4sf t1 (__builtin_shufflevector(r2, r3, 0, 4, 1, 5)); // [x2, x3, y2, y3]
+		const v4sf t2 (__builtin_shufflevector(r0, r1, 2, 6, 3, 7)); // [z0, z1, w0, w1]
+		const v4sf t3 (__builtin_shufflevector(r2, r3, 2, 6, 3, 7)); // [z2, z3, w2, w3]
+
+		reinterpret_cast<v4sf&>(dst0) = __builtin_shufflevector(t0, t1, 0, 1, 4, 5); // [x0, x1, x2, x3]
+		reinterpret_cast<v4sf&>(dst1) = __builtin_shufflevector(t0, t1, 2, 3, 6, 7); // [y0, y1, y2, y3]
+		reinterpret_cast<v4sf&>(dst2) = __builtin_shufflevector(t2, t3, 0, 1, 4, 5); // [z0, z1, z2, z3]
+		reinterpret_cast<v4sf&>(dst3) = __builtin_shufflevector(t2, t3, 2, 3, 6, 7); // [w0, w1, w2, w3]
+#else
 		dst0 = ndVector(src0.m_x, src1.m_x, src2.m_x, src3.m_x);
 		dst1 = ndVector(src0.m_y, src1.m_y, src2.m_y, src3.m_y);
 		dst2 = ndVector(src0.m_z, src1.m_z, src2.m_z, src3.m_z);
 		dst3 = ndVector(src0.m_w, src1.m_w, src2.m_w, src3.m_w);
+#endif	
 	}
 
 	union
