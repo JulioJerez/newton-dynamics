@@ -115,6 +115,13 @@ namespace ndBipedPlayer
 		//m_randomImpulseCounter = (m_randomImpulseCounter + 1) % ND_RANDOM_IMPULSE_MOD;
 	}
 
+	ndVector ndController::GetRandomPosition()
+	{
+		ndFloat32 x = ndFloat32(2.0f) * (ndRand() - ndFloat32(0.5f));
+		ndFloat32 z = ndFloat32(10.0f) * (ndRand() - ndFloat32(0.5f));
+		return ndVector(x, ndFloat32(0.0f), z, ndFloat32(0.0f));
+	}
+
 	void ndController::ResetModel()
 	{
 		if (GetModel())
@@ -134,9 +141,10 @@ namespace ndBipedPlayer
 			};
 			GetModel()->GetAsModelArticulation()->NodeIterator(ResetPose);
 
-			ndFloat32 x = ndFloat32(10.0f) * (ndRand() - ndFloat32(0.5f));
 			ndMatrix matrix (m_rootBody->GetMatrix());
-			matrix.m_posit.m_x = x;
+			ndVector posit(GetRandomPosition());
+			matrix.m_posit.m_x = posit.m_x;
+			matrix.m_posit.m_z = posit.m_z;
 			GetModel()->GetAsModelArticulation()->SetTransform(matrix);
 			GetModel()->GetAsModelArticulation()->ClearMemory();
 		}
@@ -150,31 +158,6 @@ namespace ndBipedPlayer
 		//m_hasPendingTransition = false;
 		//m_localBuffer.clear();
 	}
-		
-	//// calculate pole angle relative to the world.
-	//ndFloat32 ndController::GetPoleAngle() const
-	//{
-	//	const ndJointHinge* const hinge = (ndJointHinge*)*m_poleHinge;
-	//	const ndMatrix matrix(hinge->CalculateGlobalMatrix0());
-	//	ndFloat32 angle = ndAcos(ndClamp(matrix.m_up.m_y, ndFloat32(-1.0f), ndFloat32(1.0f)));
-	//	return angle;
-	//}
-	//
-	//ndFloat32 ndController::GetBoxAngle() const
-	//{
-	//	const ndJointHinge* const hinge = (ndJointHinge*)*m_poleHinge;
-	//	const ndMatrix matrix(hinge->CalculateGlobalMatrix1());
-	//	ndFloat32 angle = ndAcos(ndClamp(matrix.m_up.m_y, ndFloat32(-1.0f), ndFloat32(1.0f)));
-	//	return angle;
-	//}
-	//
-	//ndFloat32 ndController::GetBoxOmega() const
-	//{
-	//	const ndJointHinge* const hinge = (ndJointHinge*)*m_poleHinge;
-	//	const ndMatrix matrix(hinge->CalculateGlobalMatrix1());
-	//	const ndVector omega(m_topBox->GetOmega());
-	//	return omega.DotProduct(matrix.m_front).GetScalar();
-	//}
 
 	#pragma optimize( "", off )
 	bool ndController::IsTerminal() const

@@ -119,17 +119,17 @@ namespace ndBipedTrainier_ppo
 			loader.m_mesh->SetMatrix(loader.m_mesh->GetMatrix() * matrix);
 			
 			// create an articulated model
-			const ndInt32 numberOfAgents = 1;
+			const ndInt32 numberOfAgents = 10;
 			//const ndInt32 numberOfAgents = 100;
 
 			const ndBrainAgentOnPolicyGradient_Trainer::HyperParameters& hyperParameters = m_master->GetHyperParameneters();
 			const ndInt32 maxTrajectories = (hyperParameters.m_batchTrajectoryCount + numberOfAgents - 1) / numberOfAgents;
 			for (ndInt32 i = 0; i < numberOfAgents; ++i)
 			{
-				ndFloat32 x = ndFloat32(10.0f) * (ndRand() - ndFloat32(0.5f));
-				//loader.m_mesh->m_matrix.m_posit.m_x = x;
 				ndMatrix meshMatrix(loader.m_mesh->GetMatrix());
-				meshMatrix.m_posit.m_x = x;
+				ndVector posit(ndController::GetRandomPosition());
+				meshMatrix.m_posit.m_x = posit.m_x;
+				meshMatrix.m_posit.m_z = posit.m_z;
 				loader.m_mesh->SetMatrix(meshMatrix);
 
 				ndSharedPtr<ndRenderSceneNode> visualMesh(loader.m_renderMesh->Clone());
@@ -286,7 +286,7 @@ using namespace ndBipedTrainier_ppo;
 void ndBipedTrainingPPO(ndDemoEntityManager* const scene)
 {
 	//ndSharedPtr<ndBody> ground(BuildFloorBox(scene, ndGetIdentityMatrix(), "marbleCheckBoard.png", 0.1f, true));
-	ndSharedPtr<ndBody> ground(BuildFlatPlane(scene, ndGetIdentityMatrix(), "marbleCheckBoard.png", true));
+	ndSharedPtr<ndBody> ground(BuildFloorBox(scene, ndGetIdentityMatrix(), "blueCheckerboard.png", 0.1f, true));
 
 	// add a help message
 	ndSharedPtr<ndDemoEntityManager::ndDemoHelper> demoHelper(new ndHelpLegend());
@@ -318,9 +318,9 @@ void ndBipedTrainingPPO(ndDemoEntityManager* const scene)
 	// suppress v sync refresh rate for fast training
 	scene->SetAcceleratedUpdate();
 	
-	matrix.m_posit.m_x -= 0.0f;
+	matrix.m_posit.m_x -= 10.0f;
 	matrix.m_posit.m_y += 1.5f;
-	matrix.m_posit.m_z += 20.0f;
-	ndQuaternion rotation(ndVector(0.0f, 1.0f, 0.0f, 0.0f), 90.0f * ndDegreeToRad);
+	matrix.m_posit.m_z += 0.0f;
+	ndQuaternion rotation(ndVector(0.0f, 1.0f, 0.0f, 0.0f), 0.0f * ndDegreeToRad);
 	scene->SetCameraMatrix(rotation, matrix.m_posit);
 }

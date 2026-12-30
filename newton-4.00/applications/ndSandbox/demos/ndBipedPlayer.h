@@ -43,17 +43,6 @@ namespace ndBipedPlayer
 		m_actionsSize
 	};
 
-	//enum ndStateSpace
-	//{
-	//	m_boxAngle,
-	//	m_boxOmega,
-	//	m_hingeOmega,
-	//	m_hingeAngle,
-	//	m_comSpeed,
-	//	m_hasContactSupport,
-	//	m_observationsSize
-	//};
-
 	class ndModelMaterial : public ndApplicationMaterial
 	{
 		public:
@@ -125,7 +114,7 @@ namespace ndBipedPlayer
 		void PostUpdate(ndFloat32 timestep, ndInt32 threadId) override;
 
 		void ResetModel();
-		ndBrainFloat IsOnAir() const;
+		static ndVector GetRandomPosition();
 
 		bool IsTerminal() const;
 		ndFloat32 GetBoxAngle() const;
