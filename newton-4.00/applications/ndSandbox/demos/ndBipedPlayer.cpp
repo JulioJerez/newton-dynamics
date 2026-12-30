@@ -138,13 +138,10 @@ namespace ndBipedPlayer
 			ndMatrix matrix (m_rootBody->GetMatrix());
 			matrix.m_posit.m_x = x;
 			GetModel()->GetAsModelArticulation()->SetTransform(matrix);
-
-			//playerMatrix.m_posit = ndVector(0.0f, -0.05f, zOffset, 1.0f);
-
 			GetModel()->GetAsModelArticulation()->ClearMemory();
 		}
 		m_currentStep = 0;
-		m_phaseAngle = ndPi * ndStandardNormalGaussian(ndFloat32(1.0f));
+		m_phaseAngle = ndPi * ndStandardNormalGaussian(ndRand());
 
 		//std::uniform_real_distribution<float> u01(0.0f, 1.0f);
 		//m_phase = (u01(m_session->ppo.rng) < 0.5f) ? 0.0f : float(ndPi);
