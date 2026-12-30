@@ -211,15 +211,15 @@ namespace ndBipedPlayer
 		}
 
 		const ndMatrix M (m_rootBody->GetMatrix());
-		const ndFloat32 rx = float(M.m_posit.m_x);
-		const ndFloat32 ry = float(M.m_posit.m_y);
+		//const ndFloat32 rx = float(M.m_posit.m_x);
+		//const ndFloat32 ry = float(M.m_posit.m_y);
 		//const ndFloat32 dz = float(M.m_posit.m_z) - m_startZ;
-		const ndFloat32 dz = float(M.m_posit.m_z);
+		//const ndFloat32 dz = float(M.m_posit.m_z);
 		//const ndFloat32 yl = float(m_footL->GetMatrix().m_posit.m_y);
 		//const ndFloat32 yr = float(m_footR->GetMatrix().m_posit.m_y);
 		const ndFloat32 up_y = float(-M.m_right.m_y);
-		const ndFloat32 fwd_x = float(M.m_front.m_x);
-		const ndFloat32 yaw_z = float(M.m_front.m_z);
+		//const ndFloat32 fwd_x = float(M.m_front.m_x);
+		//const ndFloat32 yaw_z = float(M.m_front.m_z);
 
 		//const ndFloat32 vx = (rx - m_prevX) / (std::max)(1e-4f, float(m_timestep));
 		ndFloat32 vx = m_rootBody->GetVelocity().m_x;
@@ -266,6 +266,71 @@ namespace ndBipedPlayer
 	void ndController::ApplyActions(ndBrainFloat* const actions)
 	{
 		//ndAssert(0);
+		//float ref_deg____[ACT_DIM] = {};
+		//ComputeCpgRef(ref_deg____);
+		ndFixSizeArray<ndBrainFloat, 32> ref_deg(CalculatePose());
+		//for (size_t i = 0; i < 2; ++i)
+		//{
+			//const auto& dof = m_dofs[i];
+			//if (!dof.joint) continue;
+			//const float gain = (i == 0 || i == 1 || i == 3 || i == 4) ? 0.85f : 0.65f;
+			////const float target_deg = (std::max)(dof.min_deg, (std::min)(dof.max_deg, ref_deg____[i] + action[i] * dof.amp_deg * gain));
+			//const float target_deg = (std::max)(dof.min_deg, (std::min)(dof.max_deg, ref_deg____[i] + 0.0f * dof.amp_deg * gain));
+			//const float target_rad = target_deg * float(ndDegreeToRad);
+			//if (!dof.is_double_hinge)
+			//	((ndJointHinge*)dof.joint)->SetTargetAngle(target_rad);
+			//else if (dof.axis == 0)
+			//	((ndJointDoubleHinge*)dof.joint)->SetTargetAngle0(target_rad);
+			//else
+			//	((ndJointDoubleHinge*)dof.joint)->SetTargetAngle1(target_rad);
+		//}
+
+		for (ndInt32 i = 0; i < ref_deg.GetCount(); i += 4)
+		{
+			{
+				// set hip angle
+				ndFloat32 minLimit;
+				ndFloat32 maxLimit;
+				ndJointHinge* const joint = static_cast<ndJointHinge*>(m_actuators[i]);
+				ndAssert(joint->IsType(ndJointHinge::StaticClassName()));
+				joint->GetLimits(minLimit, maxLimit);
+				const ndFloat32 param = ref_deg[i] + 0.0f;
+				const ndFloat32 target_rad = ndClamp(param, minLimit, maxLimit);
+				joint->SetTargetAngle(target_rad);
+			}
+
+			{
+				// set hip double hinge
+				ndFloat32 minLimit;
+				ndFloat32 maxLimit;
+				ndJointDoubleHinge* const joint = static_cast<ndJointDoubleHinge*>(m_actuators[i + 1]);
+				ndAssert(joint->IsType(ndJointDoubleHinge::StaticClassName()));
+
+				joint->GetLimits0(minLimit, maxLimit);
+				const ndFloat32 param0 = ref_deg[i + 1] + 0.0f;
+				const ndFloat32 target_rad0 = ndClamp(param0, minLimit, maxLimit);
+				joint->SetTargetAngle0(target_rad0);
+
+				joint->GetLimits1(minLimit, maxLimit);
+				const ndFloat32 param1 = ref_deg[i + 2] + 0.0f;
+				const ndFloat32 target_rad1 = ndClamp(param1, minLimit, maxLimit);
+				joint->SetTargetAngle1(target_rad1);
+			}
+
+			{
+				// set knee angle
+				ndFloat32 minLimit;
+				ndFloat32 maxLimit;
+				ndJointHinge* const joint = static_cast<ndJointHinge*>(m_actuators[i + 2]);
+				ndAssert(joint->IsType(ndJointHinge::StaticClassName()));
+				joint->GetLimits(minLimit, maxLimit);
+				const ndFloat32 param = ref_deg[i + 3] + 0.0f;
+				const ndFloat32 target_rad = ndClamp(param, minLimit, maxLimit);
+				joint->SetTargetAngle(target_rad);
+			}
+
+		}
+
 	}
 
 	#pragma optimize( "", off)
