@@ -228,7 +228,7 @@ void ndCartpoleTrainingSAC(ndDemoEntityManager* const scene)
 
 	ndMatrix matrix(ndGetIdentityMatrix());
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("cartpole.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 
 	ndSetRandSeed(42);
 	ndSharedPtr<ndDemoEntityManager::OnPostUpdate>trainer (new TrainingUpdata(scene, matrix, loader));

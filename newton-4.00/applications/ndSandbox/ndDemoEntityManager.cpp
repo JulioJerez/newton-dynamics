@@ -36,7 +36,7 @@
 //#define DEFAULT_SCENE	6		// basic Particles
 //#define DEFAULT_SCENE	7		// conservation of momentum 
 //#define DEFAULT_SCENE	8		// basic joints
-#define DEFAULT_SCENE	9		// basic loop joints
+//#define DEFAULT_SCENE	9		// basic loop joints
 //#define DEFAULT_SCENE	10		// static mesh collision 
 //#define DEFAULT_SCENE	11		// basic height field collision
 //#define DEFAULT_SCENE	12		// basic user height field 2d collision
@@ -64,6 +64,7 @@
 //#define DEFAULT_SCENE			(MACHINE_LEARNING_BASE + 1)	// SAC double pendulum unicycle training
 //#define DEFAULT_SCENE			(MACHINE_LEARNING_BASE + 2)	// PPO cart pole training
 //#define DEFAULT_SCENE			(MACHINE_LEARNING_BASE + 3)	// PPO double pendulum unicycle training
+#define DEFAULT_SCENE			(MACHINE_LEARNING_BASE + 4)	// PPO double pendulum unicycle training
 
 // legacy demos 
 //#define DEFAULT_SCENE	12		// basic vehicle
@@ -117,6 +118,7 @@ void ndCartpolePlayer_PPO(ndDemoEntityManager* const scene);
 void ndUnicyclePlayer_SAC(ndDemoEntityManager* const scene);
 void ndUnicyclePlayer_PPO(ndDemoEntityManager* const scene);
 
+void ndBipedTrainingPPO(ndDemoEntityManager* const scene);
 void ndCartpoleTrainingSAC(ndDemoEntityManager* const scene);
 void ndUnicycleTrainingSAC(ndDemoEntityManager* const scene);
 void ndCartpoleTrainingPPO(ndDemoEntityManager* const scene);
@@ -188,6 +190,8 @@ ndDemoEntityManager::ndDemos ndDemoEntityManager::m_machineLearning[]
 
 	{ "cartpole Training ppo", ndCartpoleTrainingPPO},
 	{ "unicycle Training ppo", ndUnicycleTrainingPPO},
+	{ "biped Training ppo", ndBipedTrainingPPO},
+	
 };
 
 ndDemoEntityManager::ButtonKey::ButtonKey (bool state)
@@ -721,7 +725,8 @@ ndDemoEntityManager::ndDemoEntityManager()
 	m_solverMode = ndWorld::ndSimd8Solver;
 	//m_solverMode = ndWorld::ndSimd16Solver;
 	//m_solverPasses = 4;
-	m_workerThreads = 8;
+	m_workerThreads = 1;
+	//m_workerThreads = 8;
 	//m_solverSubSteps = 2;
 	//m_showRaycastHit = true;
 	//m_showCenterOfMass = true;

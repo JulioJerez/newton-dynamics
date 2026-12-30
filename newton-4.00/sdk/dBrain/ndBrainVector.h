@@ -127,7 +127,8 @@ inline ndBrainMemVector::ndBrainMemVector(const ndBrainFloat* const mem, ndInt64
 	:ndBrainVector()
 {
 	m_size = size;
-	m_capacity = size + 1;
+	//m_capacity = size + 1;
+	m_capacity = size;
 	m_array = const_cast<ndBrainFloat*>(mem);
 }
 

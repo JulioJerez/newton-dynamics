@@ -41,8 +41,11 @@ void ndSkeletonContainer::ParallelInitMassMatrix(const ndLeftHandSide* const mat
 	m_rightHandSide = rightHandSide;
 
 	const ndInt32 nodeCount = m_nodeList.GetCount();
-	ndSpatialMatrix* const bodyMassArray = ndAlloca(ndSpatialMatrix, nodeCount);
-	ndSpatialMatrix* const jointMassArray = ndAlloca(ndSpatialMatrix, nodeCount);
+	ndSpatialMatrix* const bodyMassArrayStack = ndAlloca(ndSpatialMatrix, nodeCount);
+	ndSpatialMatrix* const jointMassArrayStack = ndAlloca(ndSpatialMatrix, nodeCount);
+	ndSpatialMatrix* const bodyMassArray = ndAlignPtr(ndSpatialMatrix, bodyMassArrayStack);
+	ndSpatialMatrix* const jointMassArray = ndAlignPtr(ndSpatialMatrix, jointMassArrayStack);
+
 	if (m_nodesOrder)
 	{
 		for (ndInt32 i = 0; i < nodeCount - 1; ++i)
@@ -669,7 +672,8 @@ void ndSkeletonContainer::ParallelConditionMassMatrix() const
 		const ndInt32 primaryCount = m_rowCount - m_auxiliaryRowCount;
 
 		const ndSpatialVector zero(ndSpatialVector::m_zero);
-		ndForcePair* const forcePair = ndAlloca(ndForcePair, nodeCount);
+		ndForcePair* const forcePairPtr = ndAlloca(ndForcePair, nodeCount);
+		ndForcePair* const forcePair = ndAlignPtr(ndForcePair, forcePairPtr);
 
 		ndInt32 startjoint = nodeCount;
 		const ndFloat32* const matrixRow10 = &m_massMatrix10[groupId * primaryCount];
@@ -1203,8 +1207,10 @@ void ndSkeletonContainer::ParallelCalculateReactionForces(ndJacobian* const inte
 	ND_PROFILE_ZONE();
 	m_threadId = 0;
 	const ndInt32 nodeCount = m_nodeList.GetCount();
-	ndForcePair* const force = ndAlloca(ndForcePair, nodeCount);
-	ndForcePair* const accel = ndAlloca(ndForcePair, nodeCount);
+	ndForcePair* const forcePtr = ndAlloca(ndForcePair, nodeCount);
+	ndForcePair* const accelPtr = ndAlloca(ndForcePair, nodeCount);
+	ndForcePair* const force = ndAlignPtr(ndForcePair, forcePtr);
+	ndForcePair* const accel = ndAlignPtr(ndForcePair, accelPtr);
 
 	ParallelCalculateJointAccel(internalForces, accel);
 	CalculateForce(force, accel);

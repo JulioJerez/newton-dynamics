@@ -19,6 +19,7 @@
 
 namespace ndCarpolePlayer
 {
+
 	class ndHelpLegend_Sac : public ndDemoEntityManager::ndDemoHelper
 	{
 		virtual void PresentHelp(ndDemoEntityManager* const scene) override
@@ -251,7 +252,7 @@ void ndCartpolePlayer_SAC(ndDemoEntityManager* const scene)
 
 	ndMatrix matrix(ndGetIdentityMatrix());
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("cartpole.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 	ndController::CreateModel(scene, matrix, loader, CONTROLLER_NAME_SAC);
 
 	matrix.m_posit.m_x -= 0.0f;
@@ -271,7 +272,7 @@ void ndCartpolePlayer_PPO(ndDemoEntityManager* const scene)
 
 	ndMatrix matrix(ndGetIdentityMatrix());
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("cartpole.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 	ndController::CreateModel(scene, matrix, loader, CONTROLLER_NAME_PPO);
 
 	matrix.m_posit.m_x -= 0.0f;

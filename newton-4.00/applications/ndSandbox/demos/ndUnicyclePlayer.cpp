@@ -382,7 +382,7 @@ void ndUnicyclePlayer_SAC(ndDemoEntityManager* const scene)
 
 	ndMatrix matrix(ndGetIdentityMatrix());
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("unicycle.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 	ndController::CreateModel(scene, matrix, loader, CONTROLLER_NAME_SAC);
 
 	matrix.m_posit.m_x -= 0.0f;
@@ -413,7 +413,7 @@ void ndUnicyclePlayer_PPO(ndDemoEntityManager* const scene)
 
 	ndMatrix matrix(ndGetIdentityMatrix());
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("unicycle.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 	ndController::CreateModel(scene, matrix, loader, CONTROLLER_NAME_PPO);
 
 	matrix.m_posit.m_x -= 0.0f;

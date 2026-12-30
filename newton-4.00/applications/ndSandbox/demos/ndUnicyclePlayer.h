@@ -18,6 +18,7 @@
 
 namespace ndUnicyclePlayer
 {
+	#define ND_MODEL_NAME			"unicycle.nd"
 	#define CONTROLLER_NAME_SAC		"unicycleSac"
 	#define CONTROLLER_NAME_PPO		"unicyclePpo"
 

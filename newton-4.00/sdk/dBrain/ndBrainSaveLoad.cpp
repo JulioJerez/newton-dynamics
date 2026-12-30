@@ -85,7 +85,7 @@ ndBrain* ndBrainLoad::Load(const char* const pathName)
 	};
 
 	Loader loader(pathName);
-	return loader.Load();
+	return loader.m_file ? loader.Load() : nullptr;
 }
 
 ndBrain* ndBrainLoad::Load() const

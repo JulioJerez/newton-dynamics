@@ -534,6 +534,11 @@ ndFloat32 ndBrainAgentOnPolicyGradient_Trainer::GetAverageScore() const
 	return score;
 }
 
+const ndBrainAgentOnPolicyGradient_Trainer::HyperParameters& ndBrainAgentOnPolicyGradient_Trainer::GetHyperParameneters() const
+{
+	return m_parameters;
+}
+
 ndFloat32 ndBrainAgentOnPolicyGradient_Trainer::GetAverageFrames() const
 {
 	return m_averageFramesPerEpisodes.GetAverage();

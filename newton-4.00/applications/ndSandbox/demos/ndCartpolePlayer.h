@@ -18,6 +18,7 @@
 
 namespace ndCarpolePlayer
 {
+	#define ND_MODEL_NAME				"cartpole.nd"
 	#define CONTROLLER_NAME_SAC			"cartpoleSac"
 	#define CONTROLLER_NAME_PPO			"cartpolePpo"
 	#define TRAJECTORY_STEPS			(1024 * 4)

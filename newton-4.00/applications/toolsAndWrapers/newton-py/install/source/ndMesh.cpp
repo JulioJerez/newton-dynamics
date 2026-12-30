@@ -65,7 +65,7 @@ ndMesh::ndMesh()
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
-	,m_primitiveType(m_none)
+	,m_primitiveType(m_geo_none)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
@@ -90,7 +90,7 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 	,m_customProperties()
 	,m_boneTarget(ndVector::m_wOne)
 	,m_type(m_node)
-	,m_primitiveType(m_none)
+	,m_primitiveType(m_geo_none)
 	,m_assetToolFlags(0)
 	,m_isVisible(true)
 {
@@ -100,7 +100,7 @@ ndMesh::ndMesh(const ndShapeInstance& shape, ndUvMapingMode mapping)
 
 	if (m_mesh->GetVertexCount())
 	{
-		m_primitiveType = m_polygonalMesh;
+		m_primitiveType = m_geo_polygonalMesh;
 		switch (mapping)
 		{
 			//case m_capsule:
@@ -360,22 +360,23 @@ const char* ndMesh::GetPrimitiveType(ndGeometryPrimitiveType type) const
 {
 	switch(type)
 	{
-		case m_cube:
+		case m_geo_cube:
 			return "cube";
-		case m_cone:
+		case m_geo_cone:
 			return "cone";
-		case m_sphere:
+		case m_geo_sphere:
 			return "sphere";
-		case m_capsule:
+		case m_geo_capsule:
 			return "capsule";
-		case m_cylinder:
+		case m_geo_cylinder:
 			return "cylinder";
-		case m_convexHull:
+		case m_geo_convexHull:
 			return "convexHull";
-		case m_champheredCylinder:
+		case m_geo_champheredCylinder:
 			return "champheredCylinder";
-		case m_polygonalMesh:
+		case m_geo_polygonalMesh:
 			return "polygonalMesh";
+		case m_geo_none:
 		default:;
 	}
 	return "none";
@@ -815,31 +816,33 @@ void ndMesh::ApplyGeometryTransform(const ndMatrix& matrix)
 
 			switch (m_primitiveType)
 			{
-				case m_sphere:
+				case m_geo_sphere:
 					m_primitiveParameters.m_sphere.m_radius *= scaleGeo.m_x;
 					break;
 
-				case m_cube:
+				case m_geo_cube:
 					m_primitiveParameters.m_box.m_x *= scaleGeo.m_x;
 					m_primitiveParameters.m_box.m_y *= scaleGeo.m_y;
 					m_primitiveParameters.m_box.m_z *= scaleGeo.m_z;
 					break;
 
-				case m_capsule:
+				case m_geo_capsule:
 					m_primitiveParameters.m_capsule.m_radio0 *= scaleGeo.m_x;
 					m_primitiveParameters.m_capsule.m_radio1 *= scaleGeo.m_x;
 					m_primitiveParameters.m_capsule.m_height *= scaleGeo.m_y;
 					break;
 
-				case m_cylinder:
+				case m_geo_cylinder:
 					m_primitiveParameters.m_cylinder.m_radio0 *= scaleGeo.m_x;
 					m_primitiveParameters.m_cylinder.m_radio1 *= scaleGeo.m_x;
 					m_primitiveParameters.m_cylinder.m_height *= scaleGeo.m_y;
 					break;
 
-				case m_none:
-				case m_convexHull:
-				case m_polygonalMesh:
+				case m_geo_none:
+				case m_geo_cone:
+				case m_geo_convexHull:
+				case m_geo_polygonalMesh:
+				case m_geo_champheredCylinder:
 					//do nothing
 					break;
 				default:;

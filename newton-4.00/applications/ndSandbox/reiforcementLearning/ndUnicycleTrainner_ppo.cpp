@@ -293,7 +293,7 @@ void ndUnicycleTrainingPPO(ndDemoEntityManager* const scene)
 	//load the mesh so that is can be re used
 	ndMatrix matrix(ndGetIdentityMatrix());
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("unicycle.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 
 	// create the trainer agent
 	ndSharedPtr<ndDemoEntityManager::OnPostUpdate>trainer(new TrainingUpdata(scene, matrix, loader));

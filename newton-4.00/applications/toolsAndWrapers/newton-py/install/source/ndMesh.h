@@ -85,15 +85,15 @@ class ndMesh : public ndClassAlloc
 
 	enum ndGeometryPrimitiveType
 	{
-		m_none,
-		m_cube,
-		m_cone,
-		m_sphere,
-		m_capsule,
-		m_cylinder,
-		m_convexHull,
-		m_champheredCylinder,
-		m_polygonalMesh,
+		m_geo_none,
+		m_geo_cube,
+		m_geo_cone,
+		m_geo_sphere,
+		m_geo_capsule,
+		m_geo_cylinder,
+		m_geo_convexHull,
+		m_geo_champheredCylinder,
+		m_geo_polygonalMesh,
 	};
 
 	union ndPrimitveTypeParameters

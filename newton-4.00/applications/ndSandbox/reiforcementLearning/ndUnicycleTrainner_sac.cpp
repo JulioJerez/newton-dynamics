@@ -279,7 +279,7 @@ void ndUnicycleTrainingSAC(ndDemoEntityManager* const scene)
 	ndMatrix matrix(ndGetIdentityMatrix());
 	matrix.m_posit.m_y = ndFloat32 (2.5f);
 	ndRenderMeshLoader loader(*scene->GetRenderer());
-	loader.LoadMesh(ndGetWorkingFileName("unicycle.nd"));
+	loader.LoadMesh(ndGetWorkingFileName(ND_MODEL_NAME));
 
 	// create the trainer agent
 	ndSharedPtr<ndDemoEntityManager::OnPostUpdate>trainer(new TrainingUpdata(scene, matrix, loader));

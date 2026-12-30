@@ -313,8 +313,7 @@ void ndUsdImportExport::BeginMeshNode(const ndMesh* const node, const ndString& 
 	fprintf(m_file, "%s{\n", indent.GetStr());
 	WriteRigidBodyProperties(node, indent + "   ");
 
-	ndAssert(0);
-	//if (node->GetGeometryPrimitiveType() != ndMesh::m_node)
+	if (node->GetGeometryPrimitiveType() != ndMesh::m_node)
 	{
 		WriteCollsionChildNode(node, indent + "   ");
 	}

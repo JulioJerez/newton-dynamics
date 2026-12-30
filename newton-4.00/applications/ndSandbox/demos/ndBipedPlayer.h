@@ -18,6 +18,8 @@
 
 namespace ndBipedPlayer
 {
+	//#define ND_MODEL_NAME			"ragdoll.nd"
+	#define ND_MODEL_NAME			"daveRagdoll2.nd"
 	#define CONTROLLER_NAME_SAC		"bipedSac"
 	#define CONTROLLER_NAME_PPO		"bipedPpo"
 
@@ -35,23 +37,22 @@ namespace ndBipedPlayer
 	#define ND_RANDOM_IMPULSE_MOD		256
 	#define ND_RANDOM_IMPULSE_MAGNITUD	ndFloat32 (7.0f)
 
-
 	enum ndActionSpace
 	{
 		m_wheelTorque,
 		m_actionsSize
 	};
 
-	enum ndStateSpace
-	{
-		m_boxAngle,
-		m_boxOmega,
-		m_hingeOmega,
-		m_hingeAngle,
-		m_comSpeed,
-		m_hasContactSupport,
-		m_observationsSize
-	};
+	//enum ndStateSpace
+	//{
+	//	m_boxAngle,
+	//	m_boxOmega,
+	//	m_hingeOmega,
+	//	m_hingeAngle,
+	//	m_comSpeed,
+	//	m_hasContactSupport,
+	//	m_observationsSize
+	//};
 
 	class ndModelMaterial : public ndApplicationMaterial
 	{
@@ -80,6 +81,14 @@ namespace ndBipedPlayer
 	class ndController : public ndModelNotify
 	{
 		public:
+		class ndModelObsevationsActionSpace
+		{
+			public:
+			ndInt32 m_intenalDof;
+			ndInt32 m_actions;
+			ndInt32 m_observations;
+		};
+
 		class ndAgent : public ndBrainAgentContinuePolicyGradient
 		{
 			public:
@@ -132,18 +141,33 @@ namespace ndBipedPlayer
 			ndSharedPtr<ndMesh> mesh,
 			ndSharedPtr<ndRenderSceneNode> visualMesh);
 
+		void BindArticulation(ndModelArticulation* const ragdoll);
+
+		ndFixSizeArray<ndBrainFloat, 32> CalculatePose() const;
+		void CalculateModelDof(ndModelArticulation* const ragdoll);
+
 		static ndModelArticulation* CreateModel(ndDemoEntityManager* const scene, const ndMatrix& location, const ndRenderMeshLoader& loader, const char* const name);
 
-		//ndSharedPtr<ndBody> m_pole;
-		//ndSharedPtr<ndBody> m_wheel;
-		//ndSharedPtr<ndBody> m_topBox;
-		//ndSharedPtr<ndJointBilateralConstraint> m_plane;
-		//ndSharedPtr<ndJointBilateralConstraint> m_poleHinge;
-		//ndSharedPtr<ndJointBilateralConstraint> m_wheelRoller;
+		ndWeakPtr<ndBodyDynamic> m_footL;
+		ndWeakPtr<ndBodyDynamic> m_footR;
+		ndWeakPtr<ndBodyDynamic> m_tibiaL;
+		ndWeakPtr<ndBodyDynamic> m_tibiaR;
+		ndWeakPtr<ndBodyDynamic> m_rootBody;
+
 		ndSharedPtr<ndIkSolver> m_solver;
 		ndSharedPtr<ndBrainAgent> m_agent;
+
+		ndFloat32 m_phaseAngle;
+		ndModelObsevationsActionSpace m_stateSpace;
+
+		ndFixSizeArray<ndMatrix, 32> m_initialPose;
+		ndFixSizeArray<ndJointBilateralConstraint*, 32> m_actuators;
 		ndFloat32 m_timestep;
 		ndInt32 m_randomImpulseCounter;
+
+		ndInt32 m_currentStep;
 		bool m_isTrainning;
+
+		static char* m_actuatorNames[];
 	};
 };

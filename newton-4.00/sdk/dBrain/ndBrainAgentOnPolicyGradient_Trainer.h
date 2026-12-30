@@ -156,6 +156,7 @@ class ndBrainAgentOnPolicyGradient_Trainer : public ndClassAlloc, public ndBrain
 	ndFloat32 GetAverageScore() const;
 	ndFloat32 GetAverageFrames() const;
 
+	const HyperParameters& GetHyperParameneters() const;
 	void AddAgent(ndSharedPtr<ndBrainAgentOnPolicyGradient_Agent>& agent);
 
 	private:
