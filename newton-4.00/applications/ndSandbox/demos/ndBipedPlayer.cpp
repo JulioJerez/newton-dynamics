@@ -1,5 +1,4 @@
 /* Copyright (c) <2003-2022> <Newton Game Dynamics>
-/* Copyright (c) <2003-2022> <Newton Game Dynamics>
 * 
 * This software is provided 'as-is', without any express or implied
 * warranty. In no event will the authors be held liable for any damages
@@ -66,16 +65,16 @@ namespace ndBipedPlayer
 
 	char* ndController::m_actuatorNames[]
 	{
-		// right and leg pose order
+		// right leg chain
 		"Hip_Right",
 		"Leg_Right",
 		"Tibia_Right",
+		"Foot_Right",
+
+		// left leg chain
 		"Hip_Left",
 		"Leg_Left",
 		"Tibia_Left",
-
-		// foot double hinge
-		"Foot_Right",
 		"Foot_Left",
 
 		//// foot soft contact
@@ -118,7 +117,7 @@ namespace ndBipedPlayer
 	ndVector ndController::GetRandomPosition()
 	{
 		ndFloat32 x = ndFloat32(2.0f) * (ndRand() - ndFloat32(0.5f));
-		ndFloat32 z = ndFloat32(10.0f) * (ndRand() - ndFloat32(0.5f));
+		ndFloat32 z = ndFloat32(40.0f) * (ndRand() - ndFloat32(0.5f));
 		return ndVector(x, ndFloat32(0.0f), z, ndFloat32(0.0f));
 	}
 
@@ -192,9 +191,11 @@ namespace ndBipedPlayer
 			//keyFrame[base + 0] = hip * ndDegreeToRad;
 			//keyFrame[base + 1] = knee * ndDegreeToRad;
 			//keyFrame[base + 2] = foot * ndDegreeToRad;
-			keyFrame.PushBack(hip * ndDegreeToRad);
-			keyFrame.PushBack(knee * ndDegreeToRad);
+			keyFrame.PushBack(hip * ndDegreeToRad); 
 			keyFrame.PushBack(0.0f);
+			keyFrame.PushBack(0.0f);
+			keyFrame.PushBack(knee * ndDegreeToRad);
+			keyFrame.PushBack(0);
 			keyFrame.PushBack(foot * ndDegreeToRad);
 		}
 		//keyFrame[6] = 0.0f;
@@ -230,8 +231,7 @@ namespace ndBipedPlayer
 		ndFixSizeArray<ndBrainFloat, 32> ref_deg(CalculatePose());
 
 		//apply pose matching only the leg
-		//for (ndInt32 i = 0; i < m_actuators.GetCount(); ++i)
-		for (ndInt32 i = 0; i < 6; ++i)
+		for (ndInt32 i = 0; i < m_actuators.GetCount(); ++i)
 		{
 			ndJointBilateralConstraint::ndKinematicState state[6];
 			ndJointBilateralConstraint* const joint = m_actuators[i];
@@ -265,72 +265,83 @@ namespace ndBipedPlayer
 
 	void ndController::ApplyActions(ndBrainFloat* const actions)
 	{
-		//ndAssert(0);
-		//float ref_deg____[ACT_DIM] = {};
-		//ComputeCpgRef(ref_deg____);
-		ndFixSizeArray<ndBrainFloat, 32> ref_deg(CalculatePose());
-		//for (size_t i = 0; i < 2; ++i)
-		//{
-			//const auto& dof = m_dofs[i];
-			//if (!dof.joint) continue;
-			//const float gain = (i == 0 || i == 1 || i == 3 || i == 4) ? 0.85f : 0.65f;
-			////const float target_deg = (std::max)(dof.min_deg, (std::min)(dof.max_deg, ref_deg____[i] + action[i] * dof.amp_deg * gain));
-			//const float target_deg = (std::max)(dof.min_deg, (std::min)(dof.max_deg, ref_deg____[i] + 0.0f * dof.amp_deg * gain));
-			//const float target_rad = target_deg * float(ndDegreeToRad);
-			//if (!dof.is_double_hinge)
-			//	((ndJointHinge*)dof.joint)->SetTargetAngle(target_rad);
-			//else if (dof.axis == 0)
-			//	((ndJointDoubleHinge*)dof.joint)->SetTargetAngle0(target_rad);
-			//else
-			//	((ndJointDoubleHinge*)dof.joint)->SetTargetAngle1(target_rad);
-		//}
-
-		for (ndInt32 i = 0; i < ref_deg.GetCount(); i += 4)
+		ndInt32 actionIndex = 0;
+		ndFixSizeArray<ndBrainFloat, 32> pose(CalculatePose());
+		for (ndInt32 i = 0; i < 2; ++i)
 		{
+			ndInt32 jointIndex = i * 4;
 			{
 				// set hip angle
 				ndFloat32 minLimit;
 				ndFloat32 maxLimit;
-				ndJointHinge* const joint = static_cast<ndJointHinge*>(m_actuators[i]);
+				ndJointHinge* const joint = static_cast<ndJointHinge*>(m_actuators[jointIndex + 0]);
 				ndAssert(joint->IsType(ndJointHinge::StaticClassName()));
+
+				ndInt32 index = i * 6;
 				joint->GetLimits(minLimit, maxLimit);
-				const ndFloat32 param = ref_deg[i] + 0.0f;
+				const ndFloat32 param = pose[index] + actions[actionIndex];
 				const ndFloat32 target_rad = ndClamp(param, minLimit, maxLimit);
 				joint->SetTargetAngle(target_rad);
+				actionIndex++;
 			}
 
 			{
 				// set hip double hinge
 				ndFloat32 minLimit;
 				ndFloat32 maxLimit;
-				ndJointDoubleHinge* const joint = static_cast<ndJointDoubleHinge*>(m_actuators[i + 1]);
+				ndJointDoubleHinge* const joint = static_cast<ndJointDoubleHinge*>(m_actuators[jointIndex + 1]);
 				ndAssert(joint->IsType(ndJointDoubleHinge::StaticClassName()));
-
+			
+				ndInt32 index = i * 6 + 1;
 				joint->GetLimits0(minLimit, maxLimit);
-				const ndFloat32 param0 = ref_deg[i + 1] + 0.0f;
+				const ndFloat32 param0 = pose[index] + 0.0f;
 				const ndFloat32 target_rad0 = ndClamp(param0, minLimit, maxLimit);
 				joint->SetTargetAngle0(target_rad0);
-
+				actionIndex++;
+			
 				joint->GetLimits1(minLimit, maxLimit);
-				const ndFloat32 param1 = ref_deg[i + 2] + 0.0f;
+				const ndFloat32 param1 = pose[index + 1] + 0.0f;
 				const ndFloat32 target_rad1 = ndClamp(param1, minLimit, maxLimit);
 				joint->SetTargetAngle1(target_rad1);
+				actionIndex++;
 			}
-
+			
 			{
 				// set knee angle
 				ndFloat32 minLimit;
 				ndFloat32 maxLimit;
-				ndJointHinge* const joint = static_cast<ndJointHinge*>(m_actuators[i + 2]);
+				ndJointHinge* const joint = static_cast<ndJointHinge*>(m_actuators[jointIndex + 2]);
 				ndAssert(joint->IsType(ndJointHinge::StaticClassName()));
+			
+				ndInt32 index = i * 6 + 3;
 				joint->GetLimits(minLimit, maxLimit);
-				const ndFloat32 param = ref_deg[i + 3] + 0.0f;
+				const ndFloat32 param = pose[index] + actions[actionIndex];
 				const ndFloat32 target_rad = ndClamp(param, minLimit, maxLimit);
 				joint->SetTargetAngle(target_rad);
+				actionIndex++;
 			}
-
+			
+			{
+				// set foot double hinge
+				ndFloat32 minLimit;
+				ndFloat32 maxLimit;
+				ndJointDoubleHinge* const joint = static_cast<ndJointDoubleHinge*>(m_actuators[jointIndex + 3]);
+				ndAssert(joint->IsType(ndJointDoubleHinge::StaticClassName()));
+			
+				ndInt32 index = i * 6 + 4;
+				joint->GetLimits0(minLimit, maxLimit);
+				const ndFloat32 param0 = pose[index] + 0.0f;
+				const ndFloat32 target_rad0 = ndClamp(param0, minLimit, maxLimit);
+				joint->SetTargetAngle0(target_rad0);
+				actionIndex++;
+			
+				joint->GetLimits1(minLimit, maxLimit);
+				const ndFloat32 param1 = pose[index + 1] + actions[actionIndex];
+				const ndFloat32 target_rad1 = ndClamp(param1, minLimit, maxLimit);
+				joint->SetTargetAngle1(target_rad1);
+				actionIndex++;
+			}
 		}
-
 	}
 
 	#pragma optimize( "", off)
