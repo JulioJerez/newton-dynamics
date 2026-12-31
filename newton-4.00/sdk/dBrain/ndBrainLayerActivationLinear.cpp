@@ -173,7 +173,6 @@ void ndBrainLayerActivationLinear::FeedForward(const ndBrainLayerFeedForwardCpuC
 {
 	const ndBrainBufferCommandDesc& desc = command->GetDescriptor();
 	const ndCommandSharedInfo& info = desc.m_info;
-	//ndBrainTrainerInference* const trainer = (ndBrainTrainerInference*)*desc.m_owner;
 	ndBrainTrainerInference* const trainer = static_cast<ndBrainTrainerInference*>(const_cast<ndBrainTrainerInference*>(*desc.m_owner));
 
 	const ndBrainMemVector inputOutputBuffer(reinterpret_cast<ndBrainFloat*>(trainer->GetHiddenLayerBuffer()->GetCpuPtr()), ndInt32(trainer->GetHiddenLayerBuffer()->GetCount()));
