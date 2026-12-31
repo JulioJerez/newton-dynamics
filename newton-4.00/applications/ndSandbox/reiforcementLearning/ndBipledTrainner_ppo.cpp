@@ -115,12 +115,12 @@ namespace ndBipedTrainier_ppo
 			// create a visual mesh and add to the scene.
 			ndMatrix matrix(location);
 			ndWorld* const world = scene->GetWorld();
-			matrix.m_posit.m_y = ndFloat32(0.25f);
+			//matrix.m_posit.m_y = ndFloat32(0.1f);
 			loader.m_mesh->SetMatrix(loader.m_mesh->GetMatrix() * matrix);
 			
 			// create an articulated model
-			const ndInt32 numberOfAgents = 10;
-			//const ndInt32 numberOfAgents = 100;
+			//const ndInt32 numberOfAgents = 1;
+			const ndInt32 numberOfAgents = 100;
 
 			const ndBrainAgentOnPolicyGradient_Trainer::HyperParameters& hyperParameters = m_master->GetHyperParameneters();
 			const ndInt32 maxTrajectories = (hyperParameters.m_batchTrajectoryCount + numberOfAgents - 1) / numberOfAgents;
@@ -144,6 +144,8 @@ namespace ndBipedTrainier_ppo
 				// add model a visual mesh to the scene and world
 				world->AddModel(model);
 				scene->AddEntity(visualMesh);
+				//ndSharedPtr<ndJointBilateralConstraint> xxxx(new ndJointFix6dof(controller->m_rootBody->GetMatrix(), *controller->m_rootBody, world->GetSentinelBody()));
+				//world->AddJoint(xxxx);
 			}
 		}
 
@@ -182,6 +184,7 @@ namespace ndBipedTrainier_ppo
 			hyperParameters.m_numberOfHiddenLayers = 3;
 			hyperParameters.m_maxTrajectorySteps = 2048;
 			hyperParameters.m_batchTrajectoryCount = 1000;
+			//hyperParameters.m_batchTrajectoryCount = 200;
 			hyperParameters.m_discountRewardFactor = 0.995f;
 			hyperParameters.m_hiddenLayersNumberOfNeurons = 128;
 			hyperParameters.m_numberOfActions = playerController->m_stateSpace.m_actions;
@@ -316,7 +319,7 @@ void ndBipedTrainingPPO(ndDemoEntityManager* const scene)
 	scene->RegisterPostUpdate(trainer);
 
 	// suppress v sync refresh rate for fast training
-	scene->SetAcceleratedUpdate();
+	//scene->SetAcceleratedUpdate();
 	
 	matrix.m_posit.m_x -= 10.0f;
 	matrix.m_posit.m_y += 1.5f;
