@@ -386,6 +386,11 @@ ndBrainAgentOnPolicyGradient_Trainer::ndBrainAgentOnPolicyGradient_Trainer(const
 	m_valueShuffleBuffer = ndSharedPtr<ndBrainIntegerBuffer>(new ndBrainIntegerBuffer(*m_context, m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
 	m_invLikelihoodBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
 	m_policyActionBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, 2 * m_parameters.m_numberOfActions * m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
+
+	m_criticTemp0 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
+	m_criticTemp1 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
+	m_criticTemp2 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
+	m_criticTemp3 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
 }
 
 ndSharedPtr<ndBrain> ndBrainAgentOnPolicyGradient_Trainer::GetPolicyNetwork()
@@ -650,7 +655,6 @@ void ndBrainAgentOnPolicyGradient_Trainer::TrajectoryToGpuBuffers()
 // advantage(i) = reward(i) + gamma * Value(i + 1) - value(i)
 // using the terminal condition as predicate
 // advantage(i) = reward(i) + alive(t) * gamma * Value(i + 1) - value(i)
-
 void ndBrainAgentOnPolicyGradient_Trainer::CalculateAdvantage()
 {
 	ndCopyBufferCommandInfo advantageInfo;
@@ -694,10 +698,11 @@ void ndBrainAgentOnPolicyGradient_Trainer::CalculateAdvantage()
 	const ndInt32 transitionStrideInBytes = ndInt32(m_parameters.m_miniBatchSize * m_trajectoryAccumulator.GetStride() * sizeof(ndReal));
 
 	// rename some buffers as aliases for better code reading 
-	ndWeakPtr<ndBrainFloatBuffer> advantage(*m_sigmaBuffer);
-	ndWeakPtr<ndBrainFloatBuffer> stateAlive(*m_zMeanBuffer);
-	ndWeakPtr<ndBrainFloatBuffer> averageValue(*m_meanBuffer);
-	ndWeakPtr<ndBrainFloatBuffer> stateReward(*m_invSigmaBuffer);
+	// actaully reusing buffer lead to many confussion, just make temp one
+	ndWeakPtr<ndBrainFloatBuffer> advantage(*m_criticTemp0);
+	ndWeakPtr<ndBrainFloatBuffer> stateAlive(*m_criticTemp1);
+	ndWeakPtr<ndBrainFloatBuffer> stateReward(*m_criticTemp2);
+	ndWeakPtr<ndBrainFloatBuffer> averageValue(*m_criticTemp3);
 	for (ndInt32 j = 0; j < numberOfMiniBatches; ++j)
 	{
 		averageValue->Set(ndBrainFloat(0.0f));
@@ -776,8 +781,8 @@ void ndBrainAgentOnPolicyGradient_Trainer::OptimizeCritics()
 	const ndInt32 numberOfMiniBatches = ndInt32(m_trajectoryAccumulator.GetCount() / m_parameters.m_miniBatchSize);
 	ndAssert(numberOfMiniBatches >= 1);
 
-	ndWeakPtr<ndBrainFloatBuffer> stateAlive(*m_zMeanBuffer);
-	ndWeakPtr<ndBrainFloatBuffer> stateReward(*m_invSigmaBuffer);
+	ndWeakPtr<ndBrainFloatBuffer> stateAlive(*m_criticTemp0);
+	ndWeakPtr<ndBrainFloatBuffer> stateReward(*m_criticTemp1);
 
 	const ndBrainFloat huberSlope = ndBrainFloat(1.0f);
 	for (ndInt32 j = 0; j < numberOfMiniBatches; ++j)
@@ -935,12 +940,19 @@ void ndBrainAgentOnPolicyGradient_Trainer::OptimizePolicy()
 	actionInfo.m_dstStrideInByte = ndInt32(2 * m_parameters.m_numberOfActions * sizeof(ndReal));
 	actionInfo.m_bytesToCopy = actionInfo.m_dstStrideInByte;
 
-	ndCopyBufferCommandInfo observationInfo;
-	observationInfo.m_srcStrideInByte = ndInt32(m_trajectoryAccumulator.GetStride() * sizeof(ndReal));
-	observationInfo.m_srcOffsetInByte = ndInt32(m_trajectoryAccumulator.GetObsevationOffset() * sizeof(ndReal));
-	observationInfo.m_dstOffsetInByte = 0;
-	observationInfo.m_dstStrideInByte = ndInt32(m_policyTrainer->GetBrain()->GetInputSize() * sizeof(ndReal));
-	observationInfo.m_bytesToCopy = observationInfo.m_dstStrideInByte;
+	ndCopyBufferCommandInfo copyMeanActions;
+	copyMeanActions.m_srcOffsetInByte = 0;
+	copyMeanActions.m_srcStrideInByte = ndInt32(2 * m_parameters.m_numberOfActions * sizeof(ndReal));
+	copyMeanActions.m_dstOffsetInByte = 0;
+	copyMeanActions.m_dstStrideInByte = ndInt32(sizeof(ndReal)) * m_parameters.m_numberOfActions;
+	copyMeanActions.m_bytesToCopy = ndInt32(sizeof(ndReal)) * m_parameters.m_numberOfActions;
+
+	ndCopyBufferCommandInfo copySigmaActions;
+	copySigmaActions.m_srcOffsetInByte = ndInt32(sizeof(ndReal)) * m_parameters.m_numberOfActions;
+	copySigmaActions.m_srcStrideInByte = ndInt32(2 * m_parameters.m_numberOfActions * sizeof(ndReal));
+	copySigmaActions.m_dstOffsetInByte = 0;
+	copySigmaActions.m_dstStrideInByte = ndInt32(sizeof(ndReal)) * m_parameters.m_numberOfActions;
+	copySigmaActions.m_bytesToCopy = ndInt32(sizeof(ndReal)) * m_parameters.m_numberOfActions;
 
 	ndCopyBufferCommandInfo meanSampledActions;
 	meanSampledActions.m_srcStrideInByte = ndInt32(m_trajectoryAccumulator.GetStride() * sizeof(ndReal));
@@ -949,26 +961,19 @@ void ndBrainAgentOnPolicyGradient_Trainer::OptimizePolicy()
 	meanSampledActions.m_dstStrideInByte = ndInt32(m_parameters.m_numberOfActions * sizeof(ndReal));
 	meanSampledActions.m_bytesToCopy = meanSampledActions.m_dstStrideInByte;
 
-	ndCopyBufferCommandInfo copyMeanActions;
-	copyMeanActions.m_srcOffsetInByte = 0;
-	copyMeanActions.m_srcStrideInByte = ndInt32(2 * m_parameters.m_numberOfActions * sizeof(ndReal));
-	copyMeanActions.m_dstOffsetInByte = 0;
-	copyMeanActions.m_dstStrideInByte = ndInt32(sizeof(ndReal));
-	copyMeanActions.m_bytesToCopy = ndInt32(sizeof(ndReal));
-
-	ndCopyBufferCommandInfo copySigmaActions;
-	copySigmaActions.m_srcOffsetInByte = ndInt32(sizeof(ndReal));
-	copySigmaActions.m_srcStrideInByte = ndInt32(2 * m_parameters.m_numberOfActions * sizeof(ndReal));
-	copySigmaActions.m_dstOffsetInByte = 0;
-	copySigmaActions.m_dstStrideInByte = ndInt32(sizeof(ndReal));
-	copySigmaActions.m_bytesToCopy = ndInt32(sizeof(ndReal));
-
 	ndCopyBufferCommandInfo advantageReadWriteInfo;
 	advantageReadWriteInfo.m_srcOffsetInByte = 0;
 	advantageReadWriteInfo.m_srcStrideInByte = ndInt32(sizeof(ndReal));
 	advantageReadWriteInfo.m_dstOffsetInByte = 0;
 	advantageReadWriteInfo.m_dstStrideInByte = ndInt32(sizeof(ndReal));
 	advantageReadWriteInfo.m_bytesToCopy = advantageReadWriteInfo.m_dstStrideInByte;
+
+	ndCopyBufferCommandInfo observationInfo;
+	observationInfo.m_srcStrideInByte = ndInt32(m_trajectoryAccumulator.GetStride() * sizeof(ndReal));
+	observationInfo.m_srcOffsetInByte = ndInt32(m_trajectoryAccumulator.GetObsevationOffset() * sizeof(ndReal));
+	observationInfo.m_dstOffsetInByte = 0;
+	observationInfo.m_dstStrideInByte = ndInt32(m_policyTrainer->GetBrain()->GetInputSize() * sizeof(ndReal));
+	observationInfo.m_bytesToCopy = observationInfo.m_dstStrideInByte;
 
 	ndBrainFloatBuffer* const inputBuffer = m_policyTrainer->GetInputBuffer();
 	ndBrainFloatBuffer* const outputBuffer = m_policyTrainer->GetOuputBuffer();
@@ -1150,7 +1155,6 @@ void ndBrainAgentOnPolicyGradient_Trainer::OptimizeStep()
 		m_context->SyncBufferCommandQueue();
 		m_policyTrainer->GetWeightAndBiasBuffer()->VectorFromDevice(m_lastPolicy);
 
-		ndAssert(0);
 		//m_policyTrainer->CopyActivationParameters();
 		m_policyTrainer->CopyWeightsAnBiasParameters(m_lastPolicy);
 

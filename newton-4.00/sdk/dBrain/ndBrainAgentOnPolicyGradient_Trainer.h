@@ -197,6 +197,11 @@ class ndBrainAgentOnPolicyGradient_Trainer : public ndClassAlloc, public ndBrain
 	ndSharedPtr<ndBrainFloatBuffer> m_invSigmaBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_invSigma2Buffer;
 
+	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp0;
+	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp1;
+	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp2;
+	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp3;
+
 	ndSharedPtr<ndBrainFloatBuffer> m_meanGradiendBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_sigmaGradiendBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_uniformDistributionBuffer;
