@@ -466,7 +466,7 @@ void ndBrainCpuContext::CalculatePartialKlDivergence(ndBrainFloatBuffer& buffer,
 {
 	const ndInt32 stride = ndInt32(baseGaussianLikelihood.SizeInBytes() / buffer.SizeInBytes());
 	ndAssert(gaussianLikelihood.SizeInBytes() == baseGaussianLikelihood.SizeInBytes());
-	ndAssert((2 * buffer.SizeInBytes()) == baseGaussianLikelihood.SizeInBytes());
+	ndAssert((stride * buffer.SizeInBytes()) == baseGaussianLikelihood.SizeInBytes());
 	
 	const ndInt32 numberOfGroups = ndInt32(buffer.SizeInBytes() / sizeof(ndBrainFloat));
 	
