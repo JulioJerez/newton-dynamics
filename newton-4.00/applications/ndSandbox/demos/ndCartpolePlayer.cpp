@@ -19,7 +19,6 @@
 
 namespace ndCarpolePlayer
 {
-
 	class ndHelpLegend_Sac : public ndDemoEntityManager::ndDemoHelper
 	{
 		virtual void PresentHelp(ndDemoEntityManager* const scene) override
