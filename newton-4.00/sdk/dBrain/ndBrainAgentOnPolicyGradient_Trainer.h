@@ -201,6 +201,8 @@ class ndBrainAgentOnPolicyGradient_Trainer : public ndClassAlloc, public ndBrain
 	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp1;
 	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp2;
 	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp3;
+	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp4;
+	ndSharedPtr<ndBrainFloatBuffer> m_criticTemp5;
 
 	ndSharedPtr<ndBrainFloatBuffer> m_meanGradiendBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_sigmaGradiendBuffer;

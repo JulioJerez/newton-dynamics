@@ -41,7 +41,7 @@
 #define ND_POLICY_MAX_KL_DIVERGENCE_PASSES			8
 #define ND_POLICY_DOWN_SAMPLE_LEARN_RATE			ndBrainFloat(0.5f)
 #define ND_CONTINUE_PROXIMA_POLICY_CLIP_EPSILON		ndBrainFloat(0.2f)
-#define ND_POLICY_KL_DIVERGENCE_STOP_THRESHHOLD		ndBrainFloat(0.001f)
+#define ND_POLICY_KL_DIVERGENCE_STOP_THRESHHOLD		ndBrainFloat(1.0e-3f)
 
 ndBrainAgentOnPolicyGradient_Trainer::HyperParameters::HyperParameters()
 {
@@ -392,22 +392,19 @@ ndBrainAgentOnPolicyGradient_Trainer::ndBrainAgentOnPolicyGradient_Trainer(const
 	m_meanGradiendBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize * m_parameters.m_numberOfActions));
 	m_sigmaGradiendBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize * m_parameters.m_numberOfActions));
 	
-	//m_trainingBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_trajectoryAccumulator.GetStride() * m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
-	//m_advantageBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
-	//m_valueShuffleBuffer = ndSharedPtr<ndBrainIntegerBuffer>(new ndBrainIntegerBuffer(*m_context, m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
-	//m_invLikelihoodBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
-	//m_policyActionBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, 2 * m_parameters.m_numberOfActions * m_parameters.m_batchTrajectoryCount * m_parameters.m_maxTrajectorySteps));
-
-	m_trainingBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_trajectoryAccumulator.GetStride() * m_parameters.m_numberOfAgents * m_parameters.m_numberOfSamplesPerAgents));
-	m_advantageBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_numberOfAgents * m_parameters.m_miniBatchSize));
-	m_valueShuffleBuffer = ndSharedPtr<ndBrainIntegerBuffer>(new ndBrainIntegerBuffer(*m_context, m_parameters.m_numberOfAgents * m_parameters.m_miniBatchSize));
-	m_invLogLikelihoodBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_numberOfAgents * m_parameters.m_miniBatchSize));
-	m_policyActionBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, 2 * m_parameters.m_numberOfActions * m_parameters.m_numberOfAgents * m_parameters.m_miniBatchSize));
+	const ndInt32 maxTransitions = m_parameters.m_numberOfAgents * m_parameters.m_numberOfSamplesPerAgents + m_parameters.m_miniBatchSize;
+	m_trainingBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_trajectoryAccumulator.GetStride() * maxTransitions));
+	m_advantageBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, maxTransitions));
+	m_valueShuffleBuffer = ndSharedPtr<ndBrainIntegerBuffer>(new ndBrainIntegerBuffer(*m_context, maxTransitions));
+	m_invLogLikelihoodBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, maxTransitions));
+	m_policyActionBuffer = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, 2 * m_parameters.m_numberOfActions * maxTransitions));
 
 	m_criticTemp0 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
 	m_criticTemp1 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
 	m_criticTemp2 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
 	m_criticTemp3 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
+	m_criticTemp4 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
+	m_criticTemp5 = ndSharedPtr<ndBrainFloatBuffer>(new ndBrainFloatBuffer(*m_context, m_parameters.m_miniBatchSize));
 }
 
 ndSharedPtr<ndBrain> ndBrainAgentOnPolicyGradient_Trainer::GetPolicyNetwork()
@@ -728,6 +725,12 @@ void ndBrainAgentOnPolicyGradient_Trainer::CalculateAdvantage()
 	ndWeakPtr<ndBrainFloatBuffer> stateAlive(*m_criticTemp1);
 	ndWeakPtr<ndBrainFloatBuffer> stateReward(*m_criticTemp2);
 	ndWeakPtr<ndBrainFloatBuffer> averageValue(*m_criticTemp3);
+
+	ndWeakPtr<ndBrainFloatBuffer> advantageSum(*m_criticTemp4);
+	ndWeakPtr<ndBrainFloatBuffer> advantageSum2(*m_criticTemp5);
+
+	advantageSum->Set(ndBrainFloat(0.0f));
+	advantageSum2->Set(ndBrainFloat(0.0f));
 	for (ndInt32 j = 0; j < numberOfMiniBatches; ++j)
 	{
 		averageValue->Set(ndBrainFloat(0.0f));
@@ -757,11 +760,50 @@ void ndBrainAgentOnPolicyGradient_Trainer::CalculateAdvantage()
 		//m_advantageBuffer->CopyBuffer(advantageInfo, 1, **advantage);
 		m_advantageBuffer->CopyBuffer(advantageInfo, 1, **stateReward);
 
+		// calculate advantage mean and sigma
+		advantageSum->Add(**stateReward);
+		stateReward->Mul(**stateReward);
+		advantageSum2->Add(**stateReward);
+
 		advantageInfo.m_dstOffsetInByte += advantageStrideInBytes;
 		observationInfo.m_srcOffsetInByte += transitionStrideInBytes;
 		isAliveBufferInfo.m_srcOffsetInByte += transitionStrideInBytes;
 		rewardBufferInfo.m_srcOffsetInByte += transitionStrideInBytes;
 		expectedRewardBufferInfo.m_srcOffsetInByte += transitionStrideInBytes;
+	}
+
+	advantageSum->ReductionSum();
+	advantageSum2->ReductionSum();
+
+	ndBrainFloat den = ndBrainFloat(ndFloat64(1.0f) / ndFloat64(m_trajectoryAccumulator.GetCount()));
+	//ndFloat64 mean = sum * den;
+	//ndFloat64 variance2 = ndMax((sum2 * den - mean * mean), ndFloat64(1.0e-12f));
+	advantageSum->Scale(den);
+	averageValue->Set(**advantageSum);
+	averageValue->Mul(**averageValue);
+	advantageSum2->Scale(den);
+	advantageSum2->Sub(**averageValue);
+	advantageSum2->Max(ndBrainFloat(1.0e-12f));
+	advantageSum2->Sqrt(**advantageSum2);
+	advantageSum2->Reciprocal(**advantageSum2);
+
+	ndCopyBufferCommandInfo normalizeAdvantage;
+	normalizeAdvantage.m_srcOffsetInByte = 0;
+	normalizeAdvantage.m_srcStrideInByte = ndInt32(sizeof(ndReal) * m_parameters.m_miniBatchSize);
+	normalizeAdvantage.m_dstOffsetInByte = 0;
+	normalizeAdvantage.m_dstStrideInByte = normalizeAdvantage.m_srcStrideInByte;
+	normalizeAdvantage.m_bytesToCopy = normalizeAdvantage.m_srcStrideInByte;
+
+	advantageInfo.m_dstOffsetInByte = 0;
+	for (ndInt32 j = 0; j < numberOfMiniBatches; ++j)
+	{
+		averageValue->CopyBuffer(normalizeAdvantage, 1, **m_advantageBuffer);
+		averageValue->Sub(**advantageSum);
+		averageValue->Mul(**advantageSum2);
+		m_advantageBuffer->CopyBuffer(advantageInfo, 1, **averageValue);
+
+		advantageInfo.m_dstOffsetInByte += advantageStrideInBytes;
+		normalizeAdvantage.m_srcOffsetInByte += advantageStrideInBytes;
 	}
 }
 
@@ -939,6 +981,9 @@ ndBrainFloat ndBrainAgentOnPolicyGradient_Trainer::CalculateKLdivergence()
 	const ndInt32 numberOfMiniBatches = ndInt32(m_trajectoryAccumulator.GetCount() / (m_parameters.m_miniBatchSize));
 	ndAssert(numberOfMiniBatches >= 1);
 
+	const ndInt32 transitionStrideInBytes = observationInfo.m_srcStrideInByte;
+	const ndInt32 policyActionsStrideInBytes = policyActionInfo.m_srcStrideInByte;
+
 	minbatchDivergenceAcc->Set(ndBrainFloat(0.0f));
 	for (ndInt32 i = 0; i < numberOfMiniBatches; ++i)
 	{
@@ -948,6 +993,9 @@ ndBrainFloat ndBrainAgentOnPolicyGradient_Trainer::CalculateKLdivergence()
 		policyMinibatchBaseDivergence->CopyBuffer(policyActionInfo, m_parameters.m_miniBatchSize, **m_policyActionBuffer);
 		minbatchDivergence->CalculatePartialKlDivergence(*policyMinibatchBaseDivergence, *policyMinibatchDivergence);
 		minbatchDivergenceAcc->Add(**minbatchDivergence);
+
+		observationInfo.m_srcOffsetInByte += transitionStrideInBytes;
+		policyActionInfo.m_srcOffsetInByte += policyActionsStrideInBytes;
 	}
 	
 	minbatchDivergenceAcc->ReductionSum();

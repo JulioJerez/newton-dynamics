@@ -189,7 +189,7 @@ namespace ndBipedTrainier_ppo
 			// create a proximal policy training agent
 			ndBrainAgentOnPolicyGradient_Trainer::HyperParameters hyperParameters;
 
-			//hyperParameters.m_numberOfAgents = 16;
+			//hyperParameters.m_numberOfAgents = 8;
 			hyperParameters.m_numberOfAgents = 64;
 			hyperParameters.m_useGpuBackend = false;
 			hyperParameters.m_numberOfHiddenLayers = 3;
@@ -326,7 +326,7 @@ void ndBipedTrainingPPO(ndDemoEntityManager* const scene)
 	scene->RegisterPostUpdate(trainer);
 
 	// suppress v sync refresh rate for fast training
-	//scene->SetAcceleratedUpdate();
+	scene->SetAcceleratedUpdate();
 	
 	matrix.m_posit.m_x -= 10.0f;
 	matrix.m_posit.m_y += 1.5f;
