@@ -82,7 +82,7 @@ class ndBrainVector: public ndArray<ndBrainFloat>
 	void CalculateMeanAndVariance(ndBrainFloat& mean, ndBrainFloat& variance) const;
 	void CategoricalSample(const ndBrainVector& probability, ndBrainFloat beta = ndBrainFloat(0.5f));
 
-	ndBrainFloat CalculateLikelihood(const ndBrainVector& variance) const;
+	ndBrainFloat CalculateLogLikelihood(const ndBrainVector& variance) const;
 	ndBrainFloat CalculatePartialKlDivergence(const ndBrainVector& gaussianLikelihood) const;
 
 	ndBrainFloat CalculateEntropyRegularization(const ndBrainVector& variance, ndBrainFloat regularization) const;

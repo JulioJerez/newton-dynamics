@@ -117,7 +117,8 @@ namespace ndBipedPlayer
 	ndVector ndController::GetRandomPosition()
 	{
 		ndFloat32 x = ndFloat32(2.0f) * (ndRand() - ndFloat32(0.5f));
-		ndFloat32 z = ndFloat32(40.0f) * (ndRand() - ndFloat32(0.5f));
+		//ndFloat32 z = ndFloat32(40.0f) * (ndRand() - ndFloat32(0.5f));
+		ndFloat32 z = ndFloat32(0.0f) * (ndRand() - ndFloat32(0.5f));
 		return ndVector(x, ndFloat32(0.0f), z, ndFloat32(0.0f));
 	}
 
@@ -141,9 +142,9 @@ namespace ndBipedPlayer
 			GetModel()->GetAsModelArticulation()->NodeIterator(ResetPose);
 
 			ndMatrix matrix (m_rootBody->GetMatrix());
-			ndVector posit(GetRandomPosition());
-			matrix.m_posit.m_x = posit.m_x;
-			matrix.m_posit.m_z = posit.m_z;
+			//ndVector posit(GetRandomPosition());
+			//matrix.m_posit.m_x = posit.m_x;
+			//matrix.m_posit.m_z = posit.m_z;
 			GetModel()->GetAsModelArticulation()->SetTransform(matrix);
 			GetModel()->GetAsModelArticulation()->ClearMemory();
 		}
@@ -265,6 +266,8 @@ namespace ndBipedPlayer
 
 	void ndController::ApplyActions(ndBrainFloat* const actions)
 	{
+		//ndMemSet(actions, ndBrainFloat(0.0f), 24);
+
 		ndInt32 actionIndex = 0;
 		ndFixSizeArray<ndBrainFloat, 32> pose(CalculatePose());
 		for (ndInt32 i = 0; i < 2; ++i)
@@ -352,8 +355,8 @@ namespace ndBipedPlayer
 
 		// add main body observations
 		const ndMatrix matrix(m_rootBody->GetMatrix());
+		const ndVector omega(matrix.UnrotateVector(m_rootBody->GetOmega()));
 		const ndVector veloc (matrix.UnrotateVector(m_rootBody->GetVelocity()));
-		const ndVector omega(matrix.UnrotateVector(m_rootBody->GetVelocity()));
 		const ndVector gravityDir (matrix.UnrotateVector (ndVector(ndFloat32 (0.0f), ndFloat32(-1.0f), ndFloat32(0.0f), ndFloat32(0.0f))));
 		for (ndInt32 i = 0; i < 3; ++i)
 		{
@@ -445,7 +448,6 @@ namespace ndBipedPlayer
 			ndBodyDynamic* const body = node->m_body->GetAsBodyDynamic();
 			if (body)
 			{
-				//m_bodies.PushBack(*body);
 				m_initialPose.PushBack(body->GetMatrix());
 				if (!m_rootBody)
 				{

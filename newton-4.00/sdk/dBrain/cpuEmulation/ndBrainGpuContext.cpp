@@ -440,7 +440,7 @@ void ndBrainGpuContext::ReductionSum(ndBrainFloatBuffer&, ndInt32)
 }
 
 //void ndBrainGpuContext::CalculateLikelihood(ndBrainFloatBuffer& buffer, const ndBrainFloatBuffer& sampleBuffer, const ndBrainFloatBuffer& sigmaBuffer)
-void ndBrainGpuContext::CalculateLikelihood(ndBrainFloatBuffer&, const ndBrainFloatBuffer&, const ndBrainFloatBuffer&)
+void ndBrainGpuContext::CalculateLogLikelihood(ndBrainFloatBuffer&, const ndBrainFloatBuffer&, const ndBrainFloatBuffer&)
 {
 	ndAssert(0);
 }

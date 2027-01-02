@@ -1802,7 +1802,8 @@ ndSharedPtr<ndMeshJoint> ndMesh::LoadJoint(const nd::TiXmlElement* const xmlJoin
 {
 	const ndMesh* mesh = this;
 	const char* const constructor = xmlGetString(xmlJoint, "constructor");
-	ndSharedPtr<ndMeshJoint> joint(new ndMeshJointFix6dof(mesh));
+	//ndSharedPtr<ndMeshJoint> joint(new ndMeshJointFix6dof(mesh));
+	ndSharedPtr<ndMeshJoint> joint(nullptr);
 
 	if (strcmp(constructor, ndMeshJointHinge::StaticClassName()) == 0)
 	{
@@ -1875,6 +1876,10 @@ ndSharedPtr<ndMeshJoint> ndMesh::LoadJoint(const nd::TiXmlElement* const xmlJoin
 	else if (strcmp(constructor, ndMeshJointVehicleGearBox::StaticClassName()) == 0)
 	{
 		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointVehicleGearBox(mesh));
+	}
+	else if (strcmp(constructor, ndMeshJointIkSwivelPositionEffector::StaticClassName()) == 0)
+	{
+		joint = ndSharedPtr<ndMeshJoint>(new ndMeshJointIkSwivelPositionEffector(mesh));
 	}
 	else
 	{

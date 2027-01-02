@@ -61,8 +61,8 @@ namespace ndBipedTrainier_ppo
 	class ndAgent : public ndBrainAgentOnPolicyGradient_Agent
 	{
 		public:
-		ndAgent(ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>& master, ndController* const owner, ndInt32 maxTrajectories)
-			:ndBrainAgentOnPolicyGradient_Agent(*master, maxTrajectories)
+		ndAgent(ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>& master, ndController* const owner)
+			:ndBrainAgentOnPolicyGradient_Agent(*master)
 			,m_owner(owner)
 		{
 		}
@@ -113,35 +113,38 @@ namespace ndBipedTrainier_ppo
 			InitMasterNetwork(scene, loader);
 			
 			// create a visual mesh and add to the scene.
-			ndMatrix matrix(location);
-			ndWorld* const world = scene->GetWorld();
-			//matrix.m_posit.m_y = ndFloat32(0.1f);
-			loader.m_mesh->SetMatrix(loader.m_mesh->GetMatrix() * matrix);
+			//const ndMatrix matrix(loader.m_mesh->GetMatrix() * location);
+			//loader.m_mesh->SetMatrix(matrix);
 			
-			// create an articulated model
-			//const ndInt32 numberOfAgents = 1;
-			const ndInt32 numberOfAgents = 100;
+			const ndMatrix meshMatrix(loader.m_mesh->GetMatrix());
 
+			// create an articulated model
 			const ndBrainAgentOnPolicyGradient_Trainer::HyperParameters& hyperParameters = m_master->GetHyperParameneters();
-			const ndInt32 maxTrajectories = (hyperParameters.m_batchTrajectoryCount + numberOfAgents - 1) / numberOfAgents;
+			const ndInt32 numberOfAgents = hyperParameters.m_numberOfAgents;
 			for (ndInt32 i = 0; i < numberOfAgents; ++i)
 			{
-				ndMatrix meshMatrix(loader.m_mesh->GetMatrix());
-				ndVector posit(ndController::GetRandomPosition());
-				meshMatrix.m_posit.m_x = posit.m_x;
-				meshMatrix.m_posit.m_z = posit.m_z;
-				loader.m_mesh->SetMatrix(meshMatrix);
-
+				//ndMatrix meshMatrix(loader.m_mesh->GetMatrix());
+				//ndVector posit(ndController::GetRandomPosition());
+				//meshMatrix.m_posit.m_x = posit.m_x;
+				//meshMatrix.m_posit.m_z = posit.m_z;
 				ndSharedPtr<ndRenderSceneNode> visualMesh(loader.m_renderMesh->Clone());
-				visualMesh->SetTransform(loader.m_mesh->GetMatrix());
-				visualMesh->SetTransform(loader.m_mesh->GetMatrix());
-				ndSharedPtr<ndModel>model(CreateModel(scene, loader.m_mesh, visualMesh, maxTrajectories));
+
+				ndMatrix playerMatrix(ndGetIdentityMatrix());
+				const ndFloat32 zOffset = ndFloat32(i) - ndFloat32(numberOfAgents - 1) * ndFloat32(0.5f) * ndFloat32(1.1f);
+				playerMatrix.m_posit = ndVector(0.0f, -0.05f, zOffset, 1.0f);
+				playerMatrix = meshMatrix * playerMatrix;
+				
+				visualMesh->SetTransform(playerMatrix);
+				visualMesh->SetTransform(playerMatrix);
+				loader.m_mesh->SetMatrix(playerMatrix);
+				ndSharedPtr<ndModel>model(CreateModel(scene, loader.m_mesh, visualMesh));
 				
 				//add a control for the reward function
 				ndController* const controller = (ndController*)(*model->GetNotifyCallback());
 				controller->m_isTrainning = true;
 			
 				// add model a visual mesh to the scene and world
+				ndWorld* const world = scene->GetWorld();
 				world->AddModel(model);
 				scene->AddEntity(visualMesh);
 				//ndSharedPtr<ndJointBilateralConstraint> xxxx(new ndJointFix6dof(controller->m_rootBody->GetMatrix(), *controller->m_rootBody, world->GetSentinelBody()));
@@ -165,9 +168,15 @@ namespace ndBipedTrainier_ppo
 			model->SetNotifyCallback(controller);
 			
 			ndSharedPtr<ndRenderSceneNode> visualMesh(loader.m_renderMesh->Clone());
+
+			ndMatrix playerMatrix(ndGetIdentityMatrix());
+			playerMatrix.m_posit = ndVector(0.0f, -0.05f, 0.0f, 1.0f);
+			playerMatrix = loader.m_mesh->GetMatrix() * playerMatrix;
+
 			ndController* const playerController = (ndController*)(*controller);
 			playerController->CreateArticulatedModel(scene, *model, loader.m_mesh, visualMesh);
 			playerController->CalculateModelDof(*model);
+			model->SetTransform(playerMatrix);
 
 			char name[256];
 			snprintf(name, sizeof(name), "%s.csv", CONTROLLER_NAME_PPO);
@@ -179,18 +188,17 @@ namespace ndBipedTrainier_ppo
 			
 			// create a proximal policy training agent
 			ndBrainAgentOnPolicyGradient_Trainer::HyperParameters hyperParameters;
-			
+
+			//hyperParameters.m_numberOfAgents = 16;
+			hyperParameters.m_numberOfAgents = 64;
 			hyperParameters.m_useGpuBackend = false;
 			hyperParameters.m_numberOfHiddenLayers = 3;
-			hyperParameters.m_maxTrajectorySteps = 2048;
-			hyperParameters.m_batchTrajectoryCount = 1000;
-			//hyperParameters.m_batchTrajectoryCount = 200;
-			hyperParameters.m_discountRewardFactor = 0.995f;
+			hyperParameters.m_maxTrajectorySteps = 1024 * 8;
 			hyperParameters.m_hiddenLayersNumberOfNeurons = 128;
+			hyperParameters.m_discountRewardFactor = ndReal(m_discountRewardFactor);
 			hyperParameters.m_numberOfActions = playerController->m_stateSpace.m_actions;
 			hyperParameters.m_numberOfObservations = playerController->m_stateSpace.m_observations;
 			hyperParameters.m_maxNumberOfTrainingSteps = ndInt32(m_stopTraining);
-			hyperParameters.m_discountRewardFactor = ndReal(m_discountRewardFactor);
 			
 			m_master = ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>(new ndBrainAgentOnPolicyGradient_Trainer(hyperParameters));
 			
@@ -201,8 +209,7 @@ namespace ndBipedTrainier_ppo
 		ndModelArticulation* CreateModel(
 			ndDemoEntityManager* const scene, 
 			ndSharedPtr<ndMesh> mesh,
-			ndSharedPtr<ndRenderSceneNode> visualMesh,
-			ndInt32 maxTrajectories)
+			ndSharedPtr<ndRenderSceneNode> visualMesh)
 		{
 			ndModelArticulation* const model = new ndModelArticulation();
 			ndSharedPtr<ndModelNotify> controller(new ndController());
@@ -212,7 +219,7 @@ namespace ndBipedTrainier_ppo
 			playerController->CreateArticulatedModel(scene, model, mesh, visualMesh);
 			playerController->CalculateModelDof(model);
 
-			ndSharedPtr<ndBrainAgentOnPolicyGradient_Agent> agent(new ndAgent(m_master, playerController, maxTrajectories));
+			ndSharedPtr<ndBrainAgentOnPolicyGradient_Agent> agent(new ndAgent(m_master, playerController));
 			playerController->m_agent = (ndSharedPtr<ndBrainAgent>&) agent;
 			m_master->AddAgent(agent);
 

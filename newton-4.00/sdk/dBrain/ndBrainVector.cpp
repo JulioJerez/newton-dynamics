@@ -481,26 +481,21 @@ void ndBrainVector::SoftMaxNormalize()
 	Scale(ndBrainFloat(1.0f) / acc);
 }
 
-ndBrainFloat ndBrainVector::CalculateLikelihood(const ndBrainVector& varianceBuffer) const
+ndBrainFloat ndBrainVector::CalculateLogLikelihood(const ndBrainVector& varianceBuffer) const
 {
 	ndAssert(GetCount() == varianceBuffer.GetCount());
 
-	ndBrainFloat z2 = ndBrainFloat(0.0f);
-	ndBrainFloat invSigma2Det = ndBrainFloat(1.0f);
-	const ndBrainFloat invSqrtPi = ndBrainFloat(ndSqrt(1.0f / (2.0f * ndPi)));
-	for (ndInt32 i = ndInt32 (GetCount()) - 1; i >= 0; --i)
+	// calculate log likelihood instead
+	ndBrainFloat sum = ndBrainFloat(GetCount()) * ndLog(ndFloat32(2.0f) * ndPi);
+	for (ndInt32 i = ndInt32(GetCount()) - 1; i >= 0; --i)
 	{
 		ndBrainFloat sigma = varianceBuffer[i];
 		ndBrainFloat invSigma = ndBrainFloat(1.0f) / sigma;
 		ndBrainFloat z = invSigma * (*this)[i];
-		z2 += z * z;
-		invSigma2Det *= (invSqrtPi * invSigma);
+		sum += ndFloat32(2.0f) * ndLog(sigma) + z * z;
 	}
-	ndBrainFloat exponent = -ndBrainFloat(0.5f) * z2;
-	ndBrainFloat likelihood = invSigma2Det * ndBrainFloat(ndExp(exponent));
-
-	// make sure the value is larger than zero
-	return ndMax(likelihood, ndBrainFloat(1.0e-4f));
+	ndBrainFloat logLikelihood = -ndFloat32(0.5f) * sum;
+	return logLikelihood;
 }
 
 ndBrainFloat ndBrainVector::CalculatePartialKlDivergence(const ndBrainVector& gaussianLikelihood) const
@@ -515,19 +510,19 @@ ndBrainFloat ndBrainVector::CalculatePartialKlDivergence(const ndBrainVector& ga
 	const ndInt32 size = ndInt32 (GetCount()) / 2;
 	for (ndInt32 i = 0; i < size; ++i)
 	{
-		ndBrainFloat sigma_0 = (*this)[size + i];
-		ndBrainFloat sigma_1 = gaussianLikelihood[size + i];
-		//ndBrainFloat invSigma_0 = 1.0f / sigma_0;
-		ndBrainFloat invSigma_1 = 1.0f / sigma_1;
-		ndBrainFloat meanError = gaussianLikelihood[i] - (*this)[i];
-		
-		traceRatio += invSigma_1 * sigma_0;
-		meanRatio += meanError * invSigma_1 * meanError;
-		
+		const ndBrainFloat sigma_0 = (*this)[size + i];
+		const ndBrainFloat sigma_1 = gaussianLikelihood[size + i];
+		const ndBrainFloat invSigma_1 = ndBrainFloat (1.0f) / sigma_1;
+		const ndBrainFloat meanError = gaussianLikelihood[i] - (*this)[i];
+		const ndBrainFloat sigmaRatio = invSigma_1 * sigma_0;
+		const ndBrainFloat meanRatio1 = invSigma_1 * meanError;
+
+		meanRatio += meanRatio1 * meanRatio1;
+		traceRatio += sigmaRatio * sigmaRatio;
 		log_det_1 += ndLog(sigma_1);
 		log_det_0 += ndLog(sigma_0);
 	}
-	ndFloat32 logSigmaRatio = log_det_1 - log_det_0;
+	ndFloat32 logSigmaRatio = ndFloat32(2.0f) * (log_det_1 - log_det_0);
 	ndFloat32 meanSize = ndBrainFloat(size);
 	ndFloat32 divergence = traceRatio - meanSize + meanRatio + logSigmaRatio;
 	return ndBrainFloat(ndFloat32 (0.5f) * divergence);

@@ -482,7 +482,7 @@ void ndBrainCpuContext::CalculatePartialKlDivergence(ndBrainFloatBuffer& buffer,
 	}
 }
 
-void ndBrainCpuContext::CalculateLikelihood(ndBrainFloatBuffer& buffer, const ndBrainFloatBuffer& sampleBuffer, const ndBrainFloatBuffer& sigmaBuffer)
+void ndBrainCpuContext::CalculateLogLikelihood(ndBrainFloatBuffer& buffer, const ndBrainFloatBuffer& sampleBuffer, const ndBrainFloatBuffer& sigmaBuffer)
 {
 	const ndInt32 stride = ndInt32(sigmaBuffer.SizeInBytes() / buffer.SizeInBytes());
 	ndAssert(sampleBuffer.SizeInBytes() == sigmaBuffer.SizeInBytes());
@@ -498,7 +498,7 @@ void ndBrainCpuContext::CalculateLikelihood(ndBrainFloatBuffer& buffer, const nd
 	{
 		const ndBrainMemVector meanSample(&sample[i * stride], stride);
 		const ndBrainMemVector variance(&sigmas[i * stride], stride);
-		dst[i] = meanSample.CalculateLikelihood(variance);
+		dst[i] = meanSample.CalculateLogLikelihood(variance);
 	}
 }
 

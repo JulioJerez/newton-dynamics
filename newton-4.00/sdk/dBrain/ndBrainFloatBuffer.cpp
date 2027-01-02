@@ -307,9 +307,9 @@ void ndBrainFloatBuffer::CalculatePartialKlDivergence(const ndBrainFloatBuffer& 
 	m_context->CalculatePartialKlDivergence(*this, baseGaussianLikelihood, gaussianLikelihood);
 }
 
-void ndBrainFloatBuffer::CalculateLikelihood(const ndBrainFloatBuffer& sample, const ndBrainFloatBuffer& sigma)
+void ndBrainFloatBuffer::CalculateLogLikelihood(const ndBrainFloatBuffer& sample, const ndBrainFloatBuffer& sigma)
 {
-	m_context->CalculateLikelihood(*this, sample, sigma);
+	m_context->CalculateLogLikelihood(*this, sample, sigma);
 }
 
 void ndBrainFloatBuffer::CalculateEntropyRegularization(const ndBrainFloatBuffer& sample, const ndBrainFloatBuffer& sigma, ndBrainFloat regularization)

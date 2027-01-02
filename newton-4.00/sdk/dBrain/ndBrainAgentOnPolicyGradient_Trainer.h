@@ -60,6 +60,7 @@ class ndBrainAgentOnPolicyGradient_Agent: public ndBrainAgent
 	
 		ndInt32 GetCount() const;
 		void SetCount(ndInt32 count);
+		ndInt32 GetCapacity() const;
 
 		void Clear(ndInt32 entry);
 		void CopyFrom(ndInt32 entry, ndTrajectory& src, ndInt32 srcEntry);
@@ -103,7 +104,7 @@ class ndBrainAgentOnPolicyGradient_Agent: public ndBrainAgent
 	};
 
 	public:
-	ndBrainAgentOnPolicyGradient_Agent(ndBrainAgentOnPolicyGradient_Trainer* const master, ndInt32 maxTrajecxtories);
+	ndBrainAgentOnPolicyGradient_Agent(ndBrainAgentOnPolicyGradient_Trainer* const master);
 
 	virtual void Step() override;
 	virtual void InitWeights() override { ndAssert(0); }
@@ -119,8 +120,6 @@ class ndBrainAgentOnPolicyGradient_Agent: public ndBrainAgent
 	ndNomalDistribution m_normalDistribution;
 	ndWeakPtr<ndBrainAgentOnPolicyGradient_Trainer> m_owner;
 
-	ndInt32 m_trajectoryIndex;
-	ndInt32 m_maxTrajectores;
 	bool m_isDead;
 	friend class ndBrainAgentOnPolicyGradient_Trainer;
 };
@@ -133,8 +132,9 @@ class ndBrainAgentOnPolicyGradient_Trainer : public ndClassAlloc, public ndBrain
 		public:
 		HyperParameters();
 
+		ndInt32 m_numberOfAgents;
+		ndInt32 m_numberOfSamplesPerAgents;
 		ndInt32 m_divergenceMaxPasses;
-		ndInt32 m_batchTrajectoryCount;
 		ndBrainFloat m_divergenceStopThreshold;
 		bool m_enableSelModifyingLayerPass;
 	};
@@ -209,15 +209,15 @@ class ndBrainAgentOnPolicyGradient_Trainer : public ndClassAlloc, public ndBrain
 	ndSharedPtr<ndBrainFloatBuffer> m_trainingBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_advantageBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_policyActionBuffer;
-	ndSharedPtr<ndBrainFloatBuffer> m_invLikelihoodBuffer;
+	ndSharedPtr<ndBrainFloatBuffer> m_invLogLikelihoodBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_policyGradientAccumulator;
 	
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchAdvantageBuffer;
-	ndSharedPtr<ndBrainFloatBuffer> m_minibatchInvLikelihoodBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchGaussianDistribution;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchLikelihoodRatioBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchCriticStateValueBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchBrocastAdvantageBuffer;
+	ndSharedPtr<ndBrainFloatBuffer> m_minibatchInvLogLikelihoodBuffer;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchClippedMinimunZeroGradient;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchClippedMaximumZeroGradient;
 	ndSharedPtr<ndBrainFloatBuffer> m_minibatchClippedLikelihoodRatioBuffer;

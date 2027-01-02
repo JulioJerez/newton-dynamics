@@ -465,6 +465,15 @@ void ndJointDoubleHinge::SubmitSpringDamper1(ndConstraintDescritor& desc, const 
 	SetMassSpringDamperAcceleration(desc, m_axis1.m_springDamperRegularizer, m_axis1.m_springK, m_axis1.m_damperC);
 }
 
+ndInt32 ndJointDoubleHinge::GetKinematicState(ndKinematicState* const state) const
+{
+	state[0].m_posit = m_axis0.m_param;
+	state[0].m_velocity = m_axis0.m_paramSpeed;
+	state[1].m_posit = m_axis0.m_param;
+	state[2].m_velocity = m_axis0.m_paramSpeed;
+	return 2;
+}
+
 void ndJointDoubleHinge::JacobianDerivative(ndConstraintDescritor& desc)
 {
 	ndMatrix matrix0;

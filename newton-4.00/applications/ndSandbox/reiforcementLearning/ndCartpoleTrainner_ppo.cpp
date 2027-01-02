@@ -59,8 +59,8 @@ namespace ndCartpoleTrainer_ppo
 	class ndAgent : public ndBrainAgentOnPolicyGradient_Agent
 	{
 		public:
-		ndAgent(ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>& master, ndController* const owner, ndInt32 maxTrajecxtories)
-			:ndBrainAgentOnPolicyGradient_Agent(*master, maxTrajecxtories)
+		ndAgent(ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>& master, ndController* const owner)
+			:ndBrainAgentOnPolicyGradient_Agent(*master)
 			,m_owner(owner)
 		{
 		}
@@ -121,45 +121,47 @@ namespace ndCartpoleTrainer_ppo
 			// create a policy gradient training agent
 			ndBrainAgentOnPolicyGradient_Trainer::HyperParameters hyperParameters;
 			
-			hyperParameters.m_useGpuBackend = false;
-			//hyperParameters.m_useGpuBackend = true;
-			hyperParameters.m_maxTrajectorySteps = 2048;
-			hyperParameters.m_batchTrajectoryCount = 1000;
-			hyperParameters.m_hiddenLayersNumberOfNeurons = 64;
-			hyperParameters.m_numberOfActions = m_actionsSize;
-			hyperParameters.m_numberOfObservations = m_observationsSize;
-			
-			m_master = ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>(new ndBrainAgentOnPolicyGradient_Trainer(hyperParameters));
-			m_bestActor = ndSharedPtr<ndBrain>(new ndBrain(**m_master->GetPolicyNetwork()));
-			
-			snprintf(name, sizeof(name), "%s.dnn", CONTROLLER_NAME_PPO);
-			m_master->SetName(name);
-			
-			// create a visual mesh and add to the scene.
-			ndWorld* const world = scene->GetWorld();
-			ndMatrix matrix(location);
-			matrix.m_posit.m_y = ndFloat32(0.1f);
-			loader.m_mesh->SetMatrix(loader.m_mesh->GetMatrix() * matrix);
-			
-			// create an articulated model
-			const ndInt32 numberOfAgents = 400;
-			const ndInt32 maxTrajectories = (hyperParameters.m_batchTrajectoryCount + numberOfAgents - 1) / numberOfAgents;
-			for (ndInt32 i = 0; i < numberOfAgents; ++i)
-			{
-				ndFloat32 x = ndFloat32(10.0f) * (ndRand() - ndFloat32(0.5f));
-				ndMatrix meshMatrix(loader.m_mesh->GetMatrix());
-				meshMatrix.m_posit.m_x = x;
-				loader.m_mesh->SetMatrix(meshMatrix);
-				ndSharedPtr<ndRenderSceneNode> visualMesh(loader.m_renderMesh->Clone());
-				visualMesh->SetTransform(loader.m_mesh->GetMatrix());
-				visualMesh->SetTransform(loader.m_mesh->GetMatrix());
-			
-				ndSharedPtr<ndModel>model(CreateModel(scene, loader.m_mesh, visualMesh, maxTrajectories));
-			
-				// add model a visual mesh to the scene and world
-				world->AddModel(model);
-				scene->AddEntity(visualMesh);
-			}
+			ndAssert(0);
+			//hyperParameters.m_useGpuBackend = false;
+			////hyperParameters.m_useGpuBackend = true;
+			//hyperParameters.m_maxTrajectorySteps = 2048;
+			//hyperParameters.m_batchTrajectoryCount = 1000;
+			//hyperParameters.m_hiddenLayersNumberOfNeurons = 64;
+			//hyperParameters.m_numberOfActions = m_actionsSize;
+			//hyperParameters.m_numberOfObservations = m_observationsSize;
+			//
+			//m_master = ndSharedPtr<ndBrainAgentOnPolicyGradient_Trainer>(new ndBrainAgentOnPolicyGradient_Trainer(hyperParameters));
+			//m_bestActor = ndSharedPtr<ndBrain>(new ndBrain(**m_master->GetPolicyNetwork()));
+			//
+			//snprintf(name, sizeof(name), "%s.dnn", CONTROLLER_NAME_PPO);
+			//m_master->SetName(name);
+			//
+			//// create a visual mesh and add to the scene.
+			//ndWorld* const world = scene->GetWorld();
+			//ndMatrix matrix(location);
+			//matrix.m_posit.m_y = ndFloat32(0.1f);
+			//loader.m_mesh->SetMatrix(loader.m_mesh->GetMatrix() * matrix);
+			//
+			//ndAssert(0);
+			////// create an articulated model
+			////const ndInt32 numberOfAgents = 400;
+			////const ndInt32 maxTrajectories = (hyperParameters.m_batchTrajectoryCount + numberOfAgents - 1) / numberOfAgents;
+			////for (ndInt32 i = 0; i < numberOfAgents; ++i)
+			////{
+			////	ndFloat32 x = ndFloat32(10.0f) * (ndRand() - ndFloat32(0.5f));
+			////	ndMatrix meshMatrix(loader.m_mesh->GetMatrix());
+			////	meshMatrix.m_posit.m_x = x;
+			////	loader.m_mesh->SetMatrix(meshMatrix);
+			////	ndSharedPtr<ndRenderSceneNode> visualMesh(loader.m_renderMesh->Clone());
+			////	visualMesh->SetTransform(loader.m_mesh->GetMatrix());
+			////	visualMesh->SetTransform(loader.m_mesh->GetMatrix());
+			////
+			////	ndSharedPtr<ndModel>model(CreateModel(scene, loader.m_mesh, visualMesh, maxTrajectories));
+			////
+			////	// add model a visual mesh to the scene and world
+			////	world->AddModel(model);
+			////	scene->AddEntity(visualMesh);
+			////}
 		}
 
 		~TrainingUpdata() override
@@ -190,7 +192,7 @@ namespace ndCartpoleTrainer_ppo
 				material.m_userId = ndDemoContactCallback::m_modelPart;
 			}
 
-			ndSharedPtr<ndBrainAgentOnPolicyGradient_Agent> agent(new ndAgent(m_master, playerController, maxTrajectories));
+			ndSharedPtr<ndBrainAgentOnPolicyGradient_Agent> agent(new ndAgent(m_master, playerController));
 			playerController->m_agent = (ndSharedPtr<ndBrainAgent>&) agent;
 			m_master->AddAgent(agent);
 
